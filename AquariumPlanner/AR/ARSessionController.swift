@@ -70,6 +70,7 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     var pendingTap: CGPoint?
     var viewSize: CGSize = .zero
     private var lastTrackingFrameAt: Date?
+    private var lastFrameTimestamp: TimeInterval?
     private var sessionStartedAt: Date?
 
     let session = ARSession()
@@ -98,6 +99,7 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
             trackingMonitor = ARTrackingMonitor()
             sessionStartedAt = Date()
             lastTrackingFrameAt = nil
+            lastFrameTimestamp = nil
             waitingForTrackingFrame = false
         }
         publishMachine()
@@ -154,7 +156,6 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func updateFootprint(viewSize: CGSize) {
-        noteTrackingFrame()
         guard machine.showsFootprint else {
             footprintTransform = nil
             return
@@ -224,6 +225,7 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     private func raycast(from point: CGPoint) -> simd_float4x4? {
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
         guard let frame = session.currentFrame else { return nil }
         guard let queryPoint = ARRaycastQueryPoint.queryPoint(
             viewPoint: point,
@@ -239,7 +241,8 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         return session.raycast(query).first?.worldTransform
     }
 
-    private func imageToViewTransform(for frame: ARFrame) -> ARAffineTransform {
+    private func imageToViewTransform(for frame: ARFrame) -> ARAffineTransform? {
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
         let transform: CGAffineTransform
         if #available(iOS 27.0, *) {
             let angle = session.viewRotationAngle ?? 90
@@ -257,8 +260,9 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         )
     }
 
-    private func noteTrackingFrame() {
-        if session.currentFrame != nil {
+    func noteTrackingFrame() {
+        if let frame = session.currentFrame, frame.timestamp != lastFrameTimestamp {
+            lastFrameTimestamp = frame.timestamp
             lastTrackingFrameAt = Date()
             if waitingForTrackingFrame {
                 waitingForTrackingFrame = false

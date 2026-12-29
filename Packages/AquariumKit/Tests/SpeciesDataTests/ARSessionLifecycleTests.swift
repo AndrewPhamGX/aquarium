@@ -178,7 +178,27 @@ struct ARSessionLifecycleTests {
         #expect(driver.runCount == 1)
     }
 
-    @Test func stopStillPausesAfterViewSideReferencesAreReleased() async throws {
+    @Test func releasingTheCoordinatorAfterStopLeavesTheSessionPaused() async {
+        let driver = FakeARSessionDriver()
+        driver.holdRuns = false
+        var coordinator: ARSessionCoordinator? = ARSessionCoordinator(driver: driver)
+        weak var weakCoordinator = coordinator
+
+        coordinator?.requestStart()
+        await coordinator?.waitUntilIdle()
+        coordinator?.requestStop()
+        await coordinator?.waitUntilIdle()
+        coordinator = nil
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+
+        #expect(weakCoordinator == nil)
+        #expect(driver.isPaused == true)
+        #expect(driver.pauseCount >= 1)
+    }
+
+    @Test func stopPausesTheRunningSession() async throws {
         let driver = FakeARSessionDriver()
         driver.holdRuns = false
         let coordinator = ARSessionCoordinator(driver: driver)

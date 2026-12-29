@@ -1,7 +1,107 @@
 [
   {
-    "id": "placeholder-fish",
-    "commonName": "Placeholder fish",
-    "adultLengthIn": 3.0
+    "id": "cherry-shrimp",
+    "common_name": "Cherry shrimp",
+    "kind": "shrimp",
+    "locomotion": "crawl",
+    "adult_size_in": 1.25,
+    "values_are_placeholders": true,
+    "appearance": {
+      "shrimp": {
+        "length_in": 1.25,
+        "base_color": "#D9343A",
+        "fin_color": null,
+        "patterns": [],
+        "segment_count": 6,
+        "tail_fan": 0.28,
+        "antenna_length": 0.80,
+        "translucency": 0.10
+      }
+    }
+  },
+  {
+    "id": "blue-dream-shrimp",
+    "common_name": "Blue dream shrimp",
+    "kind": "shrimp",
+    "locomotion": "crawl",
+    "adult_size_in": 1.25,
+    "values_are_placeholders": true,
+    "appearance": {
+      "shrimp": {
+        "length_in": 1.25,
+        "base_color": "#3E78C4",
+        "fin_color": null,
+        "patterns": [],
+        "segment_count": 6,
+        "tail_fan": 0.28,
+        "antenna_length": 0.80,
+        "translucency": 0.05
+      }
+    }
+  },
+  {
+    "id": "yellow-shrimp",
+    "common_name": "Yellow shrimp",
+    "kind": "shrimp",
+    "locomotion": "crawl",
+    "adult_size_in": 1.25,
+    "values_are_placeholders": true,
+    "appearance": {
+      "shrimp": {
+        "length_in": 1.25,
+        "base_color": "#E8C443",
+        "fin_color": null,
+        "patterns": [],
+        "segment_count": 6,
+        "tail_fan": 0.28,
+        "antenna_length": 0.80,
+        "translucency": 0.10
+      }
+    }
+  },
+  {
+    "id": "amano-shrimp",
+    "common_name": "Amano shrimp",
+    "kind": "shrimp",
+    "locomotion": "crawl",
+    "adult_size_in": 2.00,
+    "values_are_placeholders": true,
+    "appearance": {
+      "shrimp": {
+        "length_in": 2.00,
+        "base_color": "#A8AAA0",
+        "fin_color": null,
+        "patterns": [
+          { "kind": "stripe", "region": "lateralLine", "color": "#E6E1CF" },
+          { "kind": "spots", "region": "lateralLine", "color": "#754F43" }
+        ],
+        "segment_count": 6,
+        "tail_fan": 0.40,
+        "antenna_length": 0.90,
+        "translucency": 0.55
+      }
+    }
+  },
+  {
+    "id": "crystal-red-shrimp",
+    "common_name": "Crystal red shrimp",
+    "kind": "shrimp",
+    "locomotion": "crawl",
+    "adult_size_in": 1.20,
+    "values_are_placeholders": true,
+    "appearance": {
+      "shrimp": {
+        "length_in": 1.20,
+        "base_color": "#EDE6DA",
+        "fin_color": null,
+        "patterns": [
+          { "kind": "band", "region": "full", "color": "#C8433C" }
+        ],
+        "segment_count": 6,
+        "tail_fan": 0.28,
+        "antenna_length": 0.75,
+        "translucency": 0.05
+      }
+    }
   }
 ]

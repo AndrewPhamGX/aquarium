@@ -7,11 +7,11 @@ import UIKit
 
 public enum Scene3D {
     public static let rootName = "aquarium-scene"
-    public static let fishName = "placeholder-fish"
+    public static let shrimpName = "shrimp"
 
     @MainActor
-    public static func makeScene(tank: Tank, species: [Species]) -> Entity {
-        SwimComponent.registerComponent()
+    public static func makeScene(tank: Tank, creatures: [Creature]) -> Entity {
+        CrawlComponent.registerComponent()
 
         let root = Entity()
         root.name = rootName
@@ -25,72 +25,143 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-
-        let speciesByID = Dictionary(uniqueKeysWithValues: species.map { ($0.id, $0) })
-        var fishIndex = 0
-        for item in tank.stock {
-            guard item.count > 0 else { continue }
-            let adultLengthIn = speciesByID[item.speciesId]?.adultLengthIn ?? 3.0
-            for _ in 0..<item.count {
-                let fish = makeFish(lengthIn: adultLengthIn)
-                let pose = FishSwimPath.pose(
-                    at: Double(fishIndex) * 1.7,
-                    tank: tank,
-                    fishLengthIn: adultLengthIn
-                )
-                apply(pose: pose, to: fish, tank: tank)
-                fish.components.set(
-                    SwimComponent(
-                        elapsed: Double(fishIndex) * 1.7,
-                        fishLengthIn: adultLengthIn,
-                        tank: tank
-                    )
-                )
-                root.addChild(fish)
-                fishIndex += 1
-            }
+        let surface = AquariumSurface(tank: tank, moss: .starter)
+        if surface.moss != nil {
+            root.addChild(makeMoss(surface: surface))
         }
 
+        // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
+        let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
+        let species = tank.stock.filter { $0.count > 0 }.map(\.speciesId)
+        if Set(species).count > 1 {
+            print("Scene3D draws only the first stocked species.")
+        }
+        let firstSpecies = species.first
+        var looks: [Creature] = []
+        for item in tank.stock where item.speciesId == firstSpecies {
+            guard item.count > 0, let creature = creaturesByID[item.speciesId] else {
+                continue
+            }
+            looks.append(contentsOf: Array(repeating: creature, count: item.count))
+        }
+        let lead = looks.first ?? ShrimpLookCatalog.cherry
+        let body = shrimpLook(lead)
+        let colony = ShrimpColony(
+            count: looks.count,
+            tank: tank,
+            lengthIn: lead.adultSizeIn,
+            locomotion: lead.locomotion,
+            moss: surface.moss,
+            seed: UInt64.random(in: UInt64.min...UInt64.max),
+            look: body
+        )
+        let meshes = ShrimpMeshes(look: body)
+        var shrimpEntities: [Entity] = []
+        var partEntities: [[String: Entity]] = []
+        for index in colony.poses.indices {
+            let made = makeShrimp(look: lead, meshes: meshes)
+            made.entity.name = "\(shrimpName)-\(index)"
+            apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
+            root.addChild(made.entity)
+            shrimpEntities.append(made.entity)
+            partEntities.append(made.parts)
+        }
+        root.components.set(CrawlComponent(colony: colony, looks: looks, shrimp: shrimpEntities, parts: partEntities))
         return root
     }
 
     @MainActor
-    public static func updateSwimming(in root: Entity, deltaTime: TimeInterval) {
-        for child in root.children {
-            guard var swim = child.components[SwimComponent.self] else { continue }
-            swim.elapsed += deltaTime
-            child.components.set(swim)
-            let pose = FishSwimPath.pose(
-                at: swim.elapsed,
-                tank: swim.tank,
-                fishLengthIn: swim.fishLengthIn
-            )
-            apply(pose: pose, to: child, tank: swim.tank)
-            if let tail = child.findEntity(named: "tail") {
-                let wag = Float(sin(swim.elapsed * 10) * PlaceholderFishGeometry.tailWagRadians)
-                tail.orientation = simd_quatf(angle: wag, axis: [0, 1, 0])
-            }
+    public static func updateCrawling(in root: Entity, deltaTime: TimeInterval) {
+        guard var crawl = root.components[CrawlComponent.self] else { return }
+        crawl.colony.step(deltaTime: deltaTime)
+        root.components.set(crawl)
+        for (index, pose) in crawl.colony.poses.enumerated() where index < crawl.shrimp.count {
+            apply(pose: pose, to: crawl.shrimp[index], body: crawl.colony.body(for: pose), parts: crawl.parts[index])
         }
     }
 
     @MainActor
-    private static func apply(pose: FishPose, to fish: Entity, tank: Tank) {
-        let position = SIMD3<Float>(
+    private static func apply(pose: ShrimpPose, to shrimp: Entity, body: ShrimpBody, parts: [String: Entity]) {
+        shrimp.position = [
             Float(TankLayout.meters(fromInches: pose.x)),
             Float(TankLayout.meters(fromInches: pose.y)),
-            Float(TankLayout.meters(fromInches: pose.z))
-        )
-        let lookAhead = FishSwimPath.pose(
-            at: (fish.components[SwimComponent.self]?.elapsed ?? 0) + 0.05,
-            tank: tank,
-            fishLengthIn: fish.components[SwimComponent.self]?.fishLengthIn ?? 3
-        )
-        let target = SIMD3<Float>(
-            Float(TankLayout.meters(fromInches: lookAhead.x)),
-            Float(TankLayout.meters(fromInches: lookAhead.y)),
-            Float(TankLayout.meters(fromInches: lookAhead.z))
-        )
-        fish.look(at: target, from: position, relativeTo: fish.parent, forward: .positiveZ)
+            Float(TankLayout.meters(fromInches: pose.z)),
+        ]
+        shrimp.orientation = quat(pose.orientation)
+        for part in body.parts {
+            guard let entity = parts[part.name] else { continue }
+            entity.position = [
+                Float(TankLayout.meters(fromInches: part.center.x)),
+                Float(TankLayout.meters(fromInches: part.center.y)),
+                Float(TankLayout.meters(fromInches: part.center.z)),
+            ]
+            entity.orientation = quat(part.rotation)
+        }
+    }
+
+    @MainActor
+    private static func makeShrimp(look: Creature, meshes: ShrimpMeshes) -> (entity: Entity, parts: [String: Entity]) {
+        let shrimp = Entity()
+        var parts: [String: Entity] = [:]
+        let bodyLook = shrimpLook(look)
+        let body = ShrimpBody.make(look: bodyLook, lengthIn: look.adultSizeIn, antennaAngle: 0, tailCurl: 0)
+        for part in body.parts {
+            let material: PhysicallyBasedMaterial
+            switch part.role {
+            case .eye:
+                material = meshes.eyeMaterial
+            case .fin:
+                material = meshes.finMaterial
+            case .pattern:
+                material = meshes.patternMaterial(hex: part.color ?? bodyLook.baseColor, translucency: bodyLook.translucency)
+            case .body:
+                material = meshes.bodyMaterial
+            }
+            let entity: ModelEntity
+            switch part.primitive {
+            case .ellipsoid(let radii):
+                entity = ModelEntity(mesh: meshes.sphere, materials: [material])
+                entity.scale = [
+                    Float(TankLayout.meters(fromInches: radii.x * 2)),
+                    Float(TankLayout.meters(fromInches: radii.y * 2)),
+                    Float(TankLayout.meters(fromInches: radii.z * 2)),
+                ]
+            case .cylinder(let radius, let length):
+                entity = ModelEntity(mesh: meshes.cylinder, materials: [material])
+                entity.scale = [
+                    Float(TankLayout.meters(fromInches: radius) / 0.01),
+                    Float(TankLayout.meters(fromInches: length) / 0.02),
+                    Float(TankLayout.meters(fromInches: radius) / 0.01),
+                ]
+            case .ellipticalCylinder(let radiusX, let radiusY, let length):
+                entity = ModelEntity(mesh: meshes.cylinder, materials: [material])
+                entity.scale = [
+                    Float(TankLayout.meters(fromInches: radiusX) / 0.01),
+                    Float(TankLayout.meters(fromInches: length) / 0.02),
+                    Float(TankLayout.meters(fromInches: radiusY) / 0.01),
+                ]
+            }
+            entity.name = part.name
+            entity.position = [
+                Float(TankLayout.meters(fromInches: part.center.x)),
+                Float(TankLayout.meters(fromInches: part.center.y)),
+                Float(TankLayout.meters(fromInches: part.center.z)),
+            ]
+            entity.orientation = quat(part.rotation)
+            shrimp.addChild(entity)
+            parts[part.name] = entity
+        }
+        return (shrimp, parts)
+    }
+
+    private static func shrimpLook(_ creature: Creature) -> ShrimpLook {
+        if case .shrimp(let look) = creature.appearance {
+            return look
+        }
+        if case .shrimp(let look) = ShrimpLookCatalog.cherry.appearance {
+            return look
+        }
+        preconditionFailure("Cherry shrimp look is required.")
     }
 
     @MainActor
@@ -108,26 +179,11 @@ public enum Scene3D {
             return entity
         }
 
-        glass.addChild(pane(
-            size: [length, thickness, width],
-            position: [0, thickness / 2, 0]
-        ))
-        glass.addChild(pane(
-            size: [length, height, thickness],
-            position: [0, height / 2, width / 2 - thickness / 2]
-        ))
-        glass.addChild(pane(
-            size: [length, height, thickness],
-            position: [0, height / 2, -(width / 2 - thickness / 2)]
-        ))
-        glass.addChild(pane(
-            size: [thickness, height, width],
-            position: [length / 2 - thickness / 2, height / 2, 0]
-        ))
-        glass.addChild(pane(
-            size: [thickness, height, width],
-            position: [-(length / 2 - thickness / 2), height / 2, 0]
-        ))
+        glass.addChild(pane(size: [length, thickness, width], position: [0, thickness / 2, 0]))
+        glass.addChild(pane(size: [length, height, thickness], position: [0, height / 2, width / 2 - thickness / 2]))
+        glass.addChild(pane(size: [length, height, thickness], position: [0, height / 2, -(width / 2 - thickness / 2)]))
+        glass.addChild(pane(size: [thickness, height, width], position: [length / 2 - thickness / 2, height / 2, 0]))
+        glass.addChild(pane(size: [thickness, height, width], position: [-(length / 2 - thickness / 2), height / 2, 0]))
         return glass
     }
 
@@ -135,11 +191,7 @@ public enum Scene3D {
     private static func makeWater(length: Float, height: Float, width: Float, thickness: Float) -> Entity {
         let waterHeight = height - thickness * 2
         let water = ModelEntity(
-            mesh: .generateBox(
-                width: length - thickness * 2,
-                height: waterHeight,
-                depth: width - thickness * 2
-            ),
+            mesh: .generateBox(width: length - thickness * 2, height: waterHeight, depth: width - thickness * 2),
             materials: [waterMaterial()]
         )
         water.name = "water"
@@ -151,11 +203,7 @@ public enum Scene3D {
     private static func makeSubstrate(length: Float, width: Float, thickness: Float) -> Entity {
         let substrateHeight = thickness * 2
         let substrate = ModelEntity(
-            mesh: .generateBox(
-                width: length - thickness * 2,
-                height: substrateHeight,
-                depth: width - thickness * 2
-            ),
+            mesh: .generateBox(width: length - thickness * 2, height: substrateHeight, depth: width - thickness * 2),
             materials: [substrateMaterial()]
         )
         substrate.name = "substrate"
@@ -164,50 +212,38 @@ public enum Scene3D {
     }
 
     @MainActor
-    private static func makeFish(lengthIn: Double) -> Entity {
-        let length = Float(TankLayout.meters(fromInches: lengthIn))
-        let width = length * Float(PlaceholderFishGeometry.bodyWidthFactor)
-        let height = length * Float(PlaceholderFishGeometry.bodyHeightFactor)
-
-        let fish = Entity()
-        fish.name = fishName
-
-        let body = ModelEntity(
-            mesh: .generateSphere(radius: 0.5),
-            materials: [fishMaterial()]
+    private static func makeMoss(surface: AquariumSurface) -> Entity {
+        let moss = surface.moss ?? .starter
+        let entity = ModelEntity(
+            mesh: mossMesh(surface: surface, moss: moss),
+            materials: [mossMaterial()]
         )
-        body.name = "body"
-        body.scale = [width, height, length * Float(PlaceholderFishGeometry.bodyLengthFactor)]
-        fish.addChild(body)
+        entity.name = "moss"
+        return entity
+    }
 
-        let tail = ModelEntity(
-            mesh: .generateSphere(radius: 0.5),
-            materials: [fishMaterial()]
-        )
-        tail.name = "tail"
-        tail.scale = [
-            width * Float(PlaceholderFishGeometry.tailWidthFactor),
-            height * Float(PlaceholderFishGeometry.tailHeightFactor),
-            length * Float(PlaceholderFishGeometry.tailLengthFactor),
-        ]
-        tail.position = [0, 0, -length * Float(PlaceholderFishGeometry.tailOffsetFactor)]
-        fish.addChild(tail)
-
-        let eyeOffsetX = width * Float(PlaceholderFishGeometry.eyeOffsetXFactor)
-        for sign: Float in [-1, 1] {
-            let eye = ModelEntity(
-                mesh: .generateSphere(radius: length * Float(PlaceholderFishGeometry.eyeRadiusFactor)),
-                materials: [eyeMaterial()]
-            )
-            eye.position = [
-                sign * eyeOffsetX,
-                height * Float(PlaceholderFishGeometry.eyeOffsetYFactor),
-                length * Float(PlaceholderFishGeometry.eyeOffsetZFactor),
-            ]
-            fish.addChild(eye)
+    private static func mossMesh(surface: AquariumSurface, moss: MossClump) -> MeshResource {
+        guard let data = surface.mossMesh() else {
+            return .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius)))
         }
+        var descriptor = MeshDescriptor(name: "moss-dome")
+        descriptor.positions = MeshBuffers.Positions(data.positions.map {
+            SIMD3<Float>(
+                Float(TankLayout.meters(fromInches: $0.x)),
+                Float(TankLayout.meters(fromInches: $0.y)),
+                Float(TankLayout.meters(fromInches: $0.z))
+            )
+        })
+        descriptor.normals = MeshBuffers.Normals(data.normals.map {
+            SIMD3<Float>(Float($0.x), Float($0.y), Float($0.z))
+        })
+        descriptor.primitives = .triangles(data.indices)
+        return (try? MeshResource.generate(from: [descriptor]))
+            ?? .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius)))
+    }
 
-        return fish
+    private static func quat(_ value: ShrimpQuat) -> simd_quatf {
+        simd_quatf(ix: Float(value.x), iy: Float(value.y), iz: Float(value.z), r: Float(value.w))
     }
 
     @MainActor
@@ -236,13 +272,35 @@ public enum Scene3D {
     }
 
     @MainActor
-    private static func fishMaterial() -> SimpleMaterial {
-        SimpleMaterial(color: color(red: 0.95, green: 0.45, blue: 0.12, alpha: 1), isMetallic: false)
+    private static func mossMaterial() -> SimpleMaterial {
+        SimpleMaterial(color: color(red: 0.22, green: 0.48, blue: 0.24, alpha: 1), isMetallic: false)
     }
 
     @MainActor
-    private static func eyeMaterial() -> SimpleMaterial {
-        SimpleMaterial(color: color(red: 0.05, green: 0.05, blue: 0.05, alpha: 1), isMetallic: false)
+    private static func material(hex: String, translucency: Double) -> PhysicallyBasedMaterial {
+        let rgb = rgb(hex)
+        var material = PhysicallyBasedMaterial()
+        material.baseColor = .init(tint: color(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1))
+        material.roughness = .init(floatLiteral: 0.85)
+        material.metallic = .init(floatLiteral: 0)
+        if translucency <= 0 {
+            material.blending = .opaque
+        } else {
+            let opacity = Float(max(0.05, 1 - translucency))
+            material.blending = .transparent(opacity: .init(floatLiteral: opacity))
+        }
+        return material
+    }
+
+    private static func rgb(_ hex: String) -> (CGFloat, CGFloat, CGFloat) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        var value: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&value)
+        return (
+            CGFloat((value >> 16) & 0xFF) / 255,
+            CGFloat((value >> 8) & 0xFF) / 255,
+            CGFloat(value & 0xFF) / 255
+        )
     }
 
     private static func color(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) -> UIColor {
@@ -250,8 +308,34 @@ public enum Scene3D {
     }
 }
 
-struct SwimComponent: Component {
-    var elapsed: TimeInterval
-    var fishLengthIn: Double
-    var tank: Tank
+@MainActor
+private struct ShrimpMeshes {
+    let sphere: MeshResource
+    let cylinder: MeshResource
+    let eyeMaterial: PhysicallyBasedMaterial
+    let bodyMaterial: PhysicallyBasedMaterial
+    let finMaterial: PhysicallyBasedMaterial
+
+    init(look: ShrimpLook) {
+        sphere = .generateSphere(radius: 0.5)
+        cylinder = .generateCylinder(height: 0.02, radius: 0.01)
+        var eye = PhysicallyBasedMaterial()
+        eye.baseColor = .init(tint: UIColor(red: 0.05, green: 0.04, blue: 0.04, alpha: 1))
+        eye.roughness = .init(floatLiteral: 0.4)
+        eye.metallic = .init(floatLiteral: 0)
+        eyeMaterial = eye
+        bodyMaterial = Scene3D.material(hex: look.baseColor, translucency: look.translucency)
+        finMaterial = Scene3D.material(hex: look.resolvedFinColor, translucency: min(1, look.translucency + 0.08))
+    }
+
+    func patternMaterial(hex: String, translucency: Double) -> PhysicallyBasedMaterial {
+        Scene3D.material(hex: hex, translucency: translucency)
+    }
+}
+
+struct CrawlComponent: Component {
+    var colony: ShrimpColony
+    var looks: [Creature]
+    var shrimp: [Entity]
+    var parts: [[String: Entity]]
 }

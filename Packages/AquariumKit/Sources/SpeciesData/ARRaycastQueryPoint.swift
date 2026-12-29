@@ -70,30 +70,4 @@ public struct ARAffineTransform: Equatable, Sendable {
             ty: (b * tx - a * ty) / determinant
         )
     }
-
-    /// Portrait aspect-fill map from normalized landscape image space to normalized view space.
-    /// Matches the documented display-transform role: rotate the camera image upright and crop to fill the view.
-    public static func portraitAspectFill(imageSize: CGSize, viewSize: CGSize) -> ARAffineTransform {
-        let rotatedWidth = Double(imageSize.height)
-        let rotatedHeight = Double(imageSize.width)
-        let scale = max(Double(viewSize.width) / rotatedWidth, Double(viewSize.height) / rotatedHeight)
-        let filledWidth = rotatedWidth * scale
-        let filledHeight = rotatedHeight * scale
-        let cropX = (filledWidth - Double(viewSize.width)) / 2
-        let cropY = (filledHeight - Double(viewSize.height)) / 2
-
-        // Image (u, v) -> rotated pixels (v * imageHeight, (1 - u) * imageWidth), then aspect-fill into the view.
-        // viewX = (v * rotatedWidth * scale - cropX) / viewWidth
-        // viewY = ((1 - u) * rotatedHeight * scale - cropY) / viewHeight
-        let viewWidth = Double(viewSize.width)
-        let viewHeight = Double(viewSize.height)
-        return ARAffineTransform(
-            a: 0,
-            b: -(rotatedHeight * scale) / viewHeight,
-            c: (rotatedWidth * scale) / viewWidth,
-            d: 0,
-            tx: -cropX / viewWidth,
-            ty: (rotatedHeight * scale - cropY) / viewHeight
-        )
-    }
 }

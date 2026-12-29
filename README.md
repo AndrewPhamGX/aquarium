@@ -1,8 +1,8 @@
 # Aquarium Planner
 
-Aquarium Planner is a portfolio iPhone app. You scan a fish, check whether it fits a tank, build the tank in 3D, and view it in AR at real size. The app is fully offline. It has no backend, no accounts, and no API keys.
+Aquarium Planner is a portfolio iPhone app for planning a shrimp tank. You build a 20 gal high tank (24 x 12 x 16 in) in 3D and view it in AR at real size. The app is fully offline. It has no backend, no accounts, and no API keys.
 
-This repository currently contains Milestone 0, the AR spike. The spike shows one 20 gal high tank (24 x 12 x 16 in) in a virtual `RealityView` and in an AR `RealityView`. One placeholder fish swims inside the glass. The fish is labeled **3.0 in adult length**.
+Milestone 2 replaces the placeholder fish with a code-generated cherry shrimp colony. The default colony is 10 cherry shrimp. A debug build can switch among five placeholder looks and a 30-shrimp colony for the frame-rate check.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ AR world tracking does not run in the Simulator. Use a physical iPhone.
 8. Press Run.
 9. On first AR launch, allow camera access.
 
-The project is generated from `project.yml` with XcodeGen. You do not need XcodeGen to open or build. If you change `project.yml` or add files, run `xcodegen generate` and commit the updated `.xcodeproj`. Generation runs `scripts/fix-local-package-backlinks.py` so `SpeciesData` and `Scene3D` keep their local package references.
+The project is generated from `project.yml` with XcodeGen. You do not need XcodeGen to open or build. If you change `project.yml` or add files under `AquariumPlanner`, run `xcodegen generate` and commit the updated `.xcodeproj`. Generation runs `scripts/fix-local-package-backlinks.py` so `SpeciesData` and `Scene3D` keep their local package references.
 
 ## Free provisioning
 
@@ -40,7 +40,7 @@ cd Packages/AquariumKit
 swift test
 ```
 
-These tests cover tank volume, inch-to-meter bounds, invalid dimensions, the placeholder fish catalog entry, the rendered fish extents, the 60-second swim path, the AR placement state machine, and startup tracking samples. They do not run RealityKit or the iOS app.
+These tests cover tank volume, inch-to-meter bounds, shrimp look decoding, the crawl colony, the AR placement state machine, and raycast point mapping. They do not run RealityKit or the iOS app.
 
 To confirm the Xcode project still points both package products at `AquariumKit`:
 
@@ -52,4 +52,4 @@ python3 scripts/check-package-product-refs.py
 
 Andrew Pham's source code is MIT licensed. See `LICENSE`.
 
-Species data, photos, and 3D models are not covered by the MIT license. Their licenses are listed in `CREDITS.md`. Milestone 0 ships a procedural placeholder fish and no third-party assets.
+Species data, photos, and 3D models are not covered by the MIT license. Their licenses are listed in `CREDITS.md`. Milestone 2 ships a procedural shrimp and no third-party assets.
