@@ -1,0 +1,35 @@
+name: ios-build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the newest stable Xcode on the runner
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Check Xcode, iOS SDK, and deployment target
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "iphonesimulator SDK ${sdk}"
+          deployment="$(awk -F ' = ' '/IPHONEOS_DEPLOYMENT_TARGET/ { gsub(/;/, "", $2); print $2; exit }' AquariumPlanner.xcodeproj/project.pbxproj)"
+          echo "IPHONEOS_DEPLOYMENT_TARGET ${deployment}"
+          sdk_major="${sdk%%.*}"
+          deployment_major="${deployment%%.*}"
+          if [ "${sdk_major}" -lt "${deployment_major}" ]; then
+            echo "The selected Xcode SDK ${sdk} is older than deployment target ${deployment}."
+            exit 1
+          fi
+          if [ "${sdk_major}" -lt 27 ]; then
+            echo "The newest Xcode on macos-latest provides iOS SDK ${sdk}. Local builds use Xcode 27.3 and the iOS 27 SDK."
+          fi
+      - name: Build AquariumPlanner for the iOS Simulator
+        run: xcodebuild build -scheme AquariumPlanner -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
