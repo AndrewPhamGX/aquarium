@@ -11,10 +11,13 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var footprintTransform: simd_float4x4?
     @Published private(set) var placementTransform: simd_float4x4?
     @Published var yawRadians: Float = 0
+    var pendingTap: CGPoint?
+    var viewSize: CGSize = .zero
 
     let session = ARSession()
     private let trackingSession = SpatialTrackingSession()
-    private var hasHorizontalPlane = false
+    private var trackingMonitor = ARTrackingMonitor()
+    private var isRunning = false
 
     override init() {
         super.init()
@@ -28,6 +31,11 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         let cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
         if cameraStatus == .denied || cameraStatus == .restricted {
             machine.send(.cameraAuthorization(granted: false))
+            return
+        }
+
+        if isRunning {
+            machine.send(.cameraAuthorization(granted: true))
             return
         }
 
@@ -52,16 +60,36 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
                 return
             }
         }
+        isRunning = true
+        trackingMonitor = ARTrackingMonitor()
         machine.send(.cameraAuthorization(granted: true))
     }
 
-    func stop() {
+    func recheckCameraPermission() async {
+        let cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
+        switch cameraStatus {
+        case .authorized:
+            if machine.state == .cameraDenied || !isRunning {
+                await start()
+            }
+        case .denied, .restricted:
+            machine.send(.cameraAuthorization(granted: false))
+        case .notDetermined:
+            break
+        @unknown default:
+            break
+        }
+    }
+
+    func stop() async {
         session.pause()
-        trackingSession.stop()
+        await trackingSession.stop()
         footprintTransform = nil
         placementTransform = nil
         yawRadians = 0
-        hasHorizontalPlane = false
+        pendingTap = nil
+        isRunning = false
+        trackingMonitor = ARTrackingMonitor()
         machine = ARPlacementMachine()
     }
 
@@ -74,12 +102,14 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func reposition() {
+        guard machine.canAdjustPlacement else { return }
         machine.send(.reposition)
         placementTransform = nil
         yawRadians = 0
     }
 
     func reset() {
+        guard machine.canAdjustPlacement else { return }
         machine.send(.reset)
         placementTransform = nil
         yawRadians = 0
@@ -126,19 +156,36 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
             return plane.alignment == .horizontal
         }
         if found {
-            hasHorizontalPlane = true
             machine.send(.planeDetected)
         }
     }
 
     private func handleTrackingState(_ trackingState: ARCamera.TrackingState) {
+        let sample: ARCameraTrackingSample
         switch trackingState {
         case .normal:
-            machine.send(.trackingRecovered)
-        case .limited, .notAvailable:
-            machine.send(.trackingInterrupted)
+            sample = .normal
+        case .notAvailable:
+            sample = .notAvailable
+        case .limited(let reason):
+            switch reason {
+            case .initializing:
+                sample = .initializing
+            case .relocalizing:
+                sample = .relocalizing
+            case .excessiveMotion:
+                sample = .excessiveMotion
+            case .insufficientFeatures:
+                sample = .insufficientFeatures
+            @unknown default:
+                sample = .limitedUnknown
+            }
         @unknown default:
-            machine.send(.trackingInterrupted)
+            sample = .limitedUnknown
+        }
+
+        if let event = trackingMonitor.event(for: sample) {
+            machine.send(event)
         }
     }
 

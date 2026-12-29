@@ -9,14 +9,13 @@ struct ARTankView: View {
     let species: [Species]
     var onBackToVirtual: () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var controller = ARSessionController()
     @State private var updateSubscription: EventSubscription?
     @State private var worldRoot = Entity()
     @State private var footprint: Entity?
     @State private var placedAnchor: AnchorEntity?
     @State private var sceneRoot: Entity?
-    @State private var tapStore = TapStore()
-    @State private var viewSize: CGSize = .zero
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,17 +28,22 @@ struct ARTankView: View {
                 }
             }
             .onAppear {
-                viewSize = proxy.size
+                controller.viewSize = proxy.size
             }
             .onChange(of: proxy.size) { _, newSize in
-                viewSize = newSize
+                controller.viewSize = newSize
             }
         }
         .task {
             await controller.start()
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await controller.recheckCameraPermission() }
+            }
+        }
         .onDisappear {
-            controller.stop()
+            Task { await controller.stop() }
         }
     }
 
@@ -47,31 +51,34 @@ struct ARTankView: View {
         RealityView { content in
             content.camera = .spatialTracking
             worldRoot.name = "ar-world-root"
-            content.add(worldRoot)
+            if worldRoot.parent == nil {
+                content.add(worldRoot)
+            }
 
-            let footprintEntity = makeFootprint(for: tank)
-            footprintEntity.isEnabled = false
-            worldRoot.addChild(footprintEntity)
-            footprint = footprintEntity
+            if footprint == nil {
+                let footprintEntity = makeFootprint(for: tank)
+                footprintEntity.isEnabled = false
+                worldRoot.addChild(footprintEntity)
+                footprint = footprintEntity
+            }
 
             updateSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 if let sceneRoot {
                     Scene3D.updateSwimming(in: sceneRoot, deltaTime: event.deltaTime)
                 }
+                controller.updateFootprint(in: content, viewSize: controller.viewSize)
+                if let tap = controller.pendingTap {
+                    controller.handleTap(at: tap, in: content)
+                    controller.pendingTap = nil
+                }
+                syncEntities()
             }
-        } update: { content in
-            controller.updateFootprint(in: content, viewSize: viewSize)
-            if let tap = tapStore.point {
-                controller.handleTap(at: tap, in: content)
-                tapStore.point = nil
-            }
-            syncEntities()
         }
         .realityViewCameraControls(.none)
         .gesture(
             SpatialTapGesture()
                 .onEnded { value in
-                    tapStore.point = value.location
+                    controller.pendingTap = value.location
                 }
         )
         .overlay(alignment: .top) {
@@ -132,7 +139,7 @@ struct ARTankView: View {
         HStack {
             Button("Back") { onBackToVirtual() }
             Spacer()
-            if controller.machine.showsTank {
+            if controller.machine.canAdjustPlacement {
                 Button("Rotate") { controller.rotate(by: .pi / 12) }
                 Button("Reposition") {
                     controller.reposition()
@@ -184,6 +191,10 @@ struct ARTankView: View {
             sceneRoot = root
         }
 
+        if !controller.machine.showsTank, placedAnchor != nil {
+            clearPlacedTank()
+        }
+
         if let sceneRoot {
             sceneRoot.orientation = simd_quatf(angle: controller.yawRadians, axis: [0, 1, 0])
             sceneRoot.scale = .one
@@ -195,8 +206,4 @@ struct ARTankView: View {
         placedAnchor = nil
         sceneRoot = nil
     }
-}
-
-private final class TapStore {
-    var point: CGPoint?
 }
