@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build and test SpeciesData
-        run: cd Packages/AquariumKit && swift build --build-tests && swift test
+        run: cd Packages/AquariumKit && swift build --build-tests && swift test -c release
       - name: Check package scripts
         run: |
           python3 scripts/fix-local-package-backlinks.py

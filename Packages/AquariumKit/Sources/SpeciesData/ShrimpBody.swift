@@ -245,7 +245,7 @@ public struct ShrimpBody: Equatable, Sendable {
         for side: Double in [-1, 1] {
             let splay = ShrimpMotion.standard.antennaSplayRadians * side
             let yaw = ShrimpQuat.axisAngle(axis: SurfaceVec3(x: 0, y: 1, z: 0), angle: splay + antennaAngle * side)
-            let pitch = ShrimpQuat.axisAngle(axis: SurfaceVec3(x: 1, y: 0, z: 0), angle: .pi / 2)
+            let pitch = ShrimpQuat.axisAngle(axis: SurfaceVec3(x: 1, y: 0, z: 0), angle: .pi / 2 - 0.55)
             let rotation = yaw * pitch
             let root = SurfaceVec3(x: side * length * 0.04, y: belly + length * 0.06, z: length * 0.40)
             let direction = rotation.rotate(SurfaceVec3(x: 0, y: 1, z: 0))
@@ -292,8 +292,14 @@ public struct ShrimpBody: Equatable, Sendable {
     public func worldPoints(feet: SurfaceVec3, orientation: ShrimpQuat) -> [SurfaceVec3] {
         parts.flatMap { part -> [SurfaceVec3] in
             let center = feet + orientation.rotate(part.center)
-            let axes = sampleAxes(part)
-            return [center] + axes.map { center + orientation.rotate(part.rotation.rotate($0)) }
+            return supportOffsets(part).map { center + orientation.rotate(part.rotation.rotate($0)) }
+        }
+    }
+
+    public func clearsSurface(_ surface: AquariumSurface, feet: SurfaceVec3, orientation: ShrimpQuat) -> Bool {
+        worldPoints(feet: feet, orientation: orientation).allSatisfy { point in
+            surface.penetration(point) <= 1e-6
+                && point.y + 1e-6 >= surface.floorHeight(x: point.x, z: point.z) - 0.005
         }
     }
 
@@ -315,28 +321,28 @@ public struct ShrimpBody: Equatable, Sendable {
         }
     }
 
-    private func sampleAxes(_ part: ShrimpPart) -> [SurfaceVec3] {
+    private func supportOffsets(_ part: ShrimpPart) -> [SurfaceVec3] {
         switch part.primitive {
         case .ellipsoid(let radii):
-            return [
-                SurfaceVec3(x: radii.x, y: 0, z: 0),
-                SurfaceVec3(x: -radii.x, y: 0, z: 0),
-                SurfaceVec3(x: 0, y: radii.y, z: 0),
-                SurfaceVec3(x: 0, y: -radii.y, z: 0),
-                SurfaceVec3(x: 0, y: 0, z: radii.z),
-                SurfaceVec3(x: 0, y: 0, z: -radii.z),
-            ]
+            var points: [SurfaceVec3] = []
+            for x in [-1.0, 1.0] {
+                for y in [-1.0, 1.0] {
+                    for z in [-1.0, 1.0] {
+                        let dir = SurfaceVec3(x: x, y: y, z: z).normalized()
+                        points.append(SurfaceVec3(x: dir.x * radii.x, y: dir.y * radii.y, z: dir.z * radii.z))
+                    }
+                }
+            }
+            return points
         case .cylinder(let radius, let length):
-            return [
-                SurfaceVec3(x: radius, y: length * 0.5, z: 0),
-                SurfaceVec3(x: -radius, y: length * 0.5, z: 0),
-                SurfaceVec3(x: 0, y: length * 0.5, z: radius),
-                SurfaceVec3(x: 0, y: length * 0.5, z: -radius),
-                SurfaceVec3(x: radius, y: -length * 0.5, z: 0),
-                SurfaceVec3(x: -radius, y: -length * 0.5, z: 0),
-                SurfaceVec3(x: 0, y: -length * 0.5, z: radius),
-                SurfaceVec3(x: 0, y: -length * 0.5, z: -radius),
-            ]
+            var points: [SurfaceVec3] = []
+            for end in [-length * 0.5, length * 0.5] {
+                for step in 0..<8 {
+                    let angle = Double(step) / 8 * .pi * 2
+                    points.append(SurfaceVec3(x: cos(angle) * radius, y: end, z: sin(angle) * radius))
+                }
+            }
+            return points
         }
     }
 }
