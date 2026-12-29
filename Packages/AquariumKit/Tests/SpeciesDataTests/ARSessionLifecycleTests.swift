@@ -182,7 +182,7 @@ struct ARSessionLifecycleTests {
         let driver = FakeARSessionDriver()
         driver.holdRuns = false
         var coordinator: ARSessionCoordinator? = ARSessionCoordinator(driver: driver)
-        weak let weakCoordinator = coordinator
+        weak var weakCoordinator = coordinator
 
         coordinator?.requestStart()
         await coordinator?.waitUntilIdle()

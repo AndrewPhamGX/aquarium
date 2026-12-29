@@ -246,10 +246,6 @@ public struct AquariumSurface: Sendable {
         }
     }
 
-    public func feetDistance(to sample: SurfaceSample, from point: SurfaceVec3) -> Double {
-        abs((point - sample.point).dot(sample.normal))
-    }
-
     public func containsInner(_ point: SurfaceVec3, epsilon: Double = 0) -> Bool {
         abs(point.x) <= innerHalfLength + epsilon
             && abs(point.z) <= innerHalfWidth + epsilon

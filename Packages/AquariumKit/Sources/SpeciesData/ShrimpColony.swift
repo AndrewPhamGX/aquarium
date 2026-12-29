@@ -5,6 +5,7 @@ public enum CrawlPhase: String, Equatable, Sendable {
     case walking
     case glassVisit
     case flicking
+    case drifting
     case settling
     case paused
 }
@@ -14,85 +15,41 @@ public struct ShrimpPose: Equatable, Sendable {
     public var y: Double
     public var z: Double
     public var headingRadians: Double
-    public var headingX: Double
-    public var headingY: Double
-    public var headingZ: Double
-    public var normalX: Double
-    public var normalY: Double
-    public var normalZ: Double
+    public var upX: Double
+    public var upY: Double
+    public var upZ: Double
+    public var forwardX: Double
+    public var forwardY: Double
+    public var forwardZ: Double
     public var surface: CrawlSurface
     public var phase: CrawlPhase
-    public var antennaTwitch: Double
-    public var antennaSwaySpeed: Double
+    public var antennaAngle: Double
     public var legPhase: Double
     public var tailCurl: Double
-
-    public init(
-        x: Double,
-        y: Double,
-        z: Double,
-        headingRadians: Double,
-        headingX: Double,
-        headingY: Double,
-        headingZ: Double,
-        normalX: Double,
-        normalY: Double,
-        normalZ: Double,
-        surface: CrawlSurface,
-        phase: CrawlPhase,
-        antennaTwitch: Double,
-        antennaSwaySpeed: Double,
-        legPhase: Double,
-        tailCurl: Double
-    ) {
-        self.x = x
-        self.y = y
-        self.z = z
-        self.headingRadians = headingRadians
-        self.headingX = headingX
-        self.headingY = headingY
-        self.headingZ = headingZ
-        self.normalX = normalX
-        self.normalY = normalY
-        self.normalZ = normalZ
-        self.surface = surface
-        self.phase = phase
-        self.antennaTwitch = antennaTwitch
-        self.antennaSwaySpeed = antennaSwaySpeed
-        self.legPhase = legPhase
-        self.tailCurl = tailCurl
-    }
+    public var qx: Double
+    public var qy: Double
+    public var qz: Double
+    public var qw: Double
 
     public var feet: SurfaceVec3 { SurfaceVec3(x: x, y: y, z: z) }
-    public var normal: SurfaceVec3 { SurfaceVec3(x: normalX, y: normalY, z: normalZ) }
-    public var heading: SurfaceVec3 { SurfaceVec3(x: headingX, y: headingY, z: headingZ) }
-}
-
-private enum GlassVisitStage: Equatable, Sendable {
-    case approaching
-    case aligning
-    case mounting
-    case climbing
-    case grazing
-    case descending
-    case dismounting
+    public var up: SurfaceVec3 { SurfaceVec3(x: upX, y: upY, z: upZ) }
+    public var forward: SurfaceVec3 { SurfaceVec3(x: forwardX, y: forwardY, z: forwardZ) }
+    public var orientation: ShrimpQuat { ShrimpQuat(x: qx, y: qy, z: qz, w: qw) }
 }
 
 private struct ShrimpMind: Sendable {
     var rng: SplitMix64
-    var elapsed: Double
     var phaseAge: Double
     var phaseLimit: Double
-    var headingRadians: Double
-    var glassStage: GlassVisitStage
-    var glassWall: GlassWall
-    var glassAlong: Double
-    var glassHeight: Double
-    var glassTargetHeight: Double
-    var glassApproachX: Double
-    var glassApproachZ: Double
+    var heading: Double
+    var antennaPhase: Double
+    var visitWall: GlassWall
+    var visitStart: SurfaceVec3
+    var visitGraze: Double
+    var visitStartQ: ShrimpQuat
     var flickDistance: Double
-    var flickTraveled: Double
+    var flickHeading: Double
+    var flickOrigin: SurfaceVec3
 }
 
 public struct ShrimpColony: Sendable {
@@ -100,11 +57,12 @@ public struct ShrimpColony: Sendable {
     public var moss: MossClump?
     public var locomotion: Locomotion
     public var lengthIn: Double
-    public var spec: ShrimpBodySpec
+    public var look: ShrimpLook
     public var motion: ShrimpMotion
     public let seed: UInt64
 
     private var minds: [ShrimpMind]
+    private var accumulator: Double
     private let tank: Tank
 
     public init(
@@ -114,7 +72,7 @@ public struct ShrimpColony: Sendable {
         locomotion: Locomotion,
         moss: MossClump?,
         seed: UInt64,
-        spec: ShrimpBodySpec? = nil,
+        look: ShrimpLook? = nil,
         motion: ShrimpMotion = .standard
     ) {
         self.tank = tank
@@ -123,107 +81,85 @@ public struct ShrimpColony: Sendable {
         self.moss = moss
         self.seed = seed
         self.motion = motion
-        self.spec = spec ?? ShrimpBodySpec(lengthIn: lengthIn, antennaLength: 0.80, tailFan: 0.28)
+        self.look = look ?? ShrimpLookCatalog.cherryLook(lengthIn: lengthIn)
         self.poses = []
         self.minds = []
+        self.accumulator = 0
 
         var colonyRNG = SplitMix64(seed: seed)
         let surface = AquariumSurface(tank: tank, moss: moss)
-        let starts = Self.spreadStarts(
-            count: count,
-            surface: surface,
-            spec: self.spec,
-            minSpacing: motion.minStartSpacing,
-            rng: &colonyRNG
-        )
-
+        let starts = Self.spreadStarts(count: count, surface: surface, lengthIn: lengthIn, spacing: motion.minStartSpacing, rng: &colonyRNG)
         for index in 0..<count {
             var rng = SplitMix64(seed: seed &+ UInt64(index &+ 1) &* 0x9E37_79B9_7F4A_7C15)
             let heading = rng.range(0, .pi * 2)
-            var mind = ShrimpMind(
+            let mind = ShrimpMind(
                 rng: rng,
-                elapsed: 0,
                 phaseAge: 0,
-                phaseLimit: 0,
-                headingRadians: heading,
-                glassStage: .approaching,
-                glassWall: .right,
-                glassAlong: 0,
-                glassHeight: surface.gravelY,
-                glassTargetHeight: surface.gravelY + 1.8,
-                glassApproachX: 0,
-                glassApproachZ: 0,
+                phaseLimit: rng.range(motion.idleDuration.lowerBound, motion.idleDuration.upperBound),
+                heading: heading,
+                antennaPhase: rng.range(0, .pi * 2),
+                visitWall: .right,
+                visitStart: starts[index],
+                visitGraze: surface.gravelY + 1.8,
+                visitStartQ: .identity,
                 flickDistance: 0,
-                flickTraveled: 0
+                flickHeading: heading,
+                flickOrigin: starts[index]
             )
-            var pose = Self.makePose(
+            let phase: CrawlPhase = locomotion == .crawl ? .idlePicking : .paused
+            poses.append(Self.floorPose(
                 feet: starts[index],
-                headingRadians: heading,
+                heading: heading,
                 surface: surface,
-                phase: locomotion == .crawl ? .idlePicking : .paused,
-                spec: self.spec
-            )
-            pose = Self.contain(pose, surface: surface, spec: self.spec, motion: motion)
-            if locomotion == .crawl {
-                mind.phaseLimit = mind.rng.range(motion.idleDuration.lowerBound, motion.idleDuration.upperBound)
-            }
-            poses.append(pose)
+                phase: phase,
+                body: body(mind: mind, tailCurl: 0),
+                antennaAngle: 0,
+                legPhase: 0,
+                tailCurl: 0
+            ))
             minds.append(mind)
         }
     }
 
     public mutating func step(deltaTime: Double) {
         guard deltaTime.isFinite, deltaTime > 0 else { return }
-        var remaining = min(deltaTime, motion.maxCatchUp)
-        while remaining > 1e-9 {
-            let dt = min(remaining, motion.maxStep)
+        accumulator += deltaTime
+        var steps = 0
+        while accumulator + 1e-12 >= motion.fixedDt, steps < motion.maxSubsteps {
             for index in poses.indices {
-                advance(index: index, deltaTime: dt)
+                advance(index: index, dt: motion.fixedDt)
             }
-            remaining -= dt
+            accumulator -= motion.fixedDt
+            steps += 1
+        }
+        if steps == motion.maxSubsteps {
+            accumulator = 0
         }
     }
 
     public mutating func setMoss(_ moss: MossClump?) {
         self.moss = moss
-        rehome()
+        let surface = surfaceModel()
+        for index in poses.indices where !poses[index].surface.isGlass {
+            poses[index] = Self.floorPose(
+                feet: poses[index].feet,
+                heading: minds[index].heading,
+                surface: surface,
+                phase: poses[index].phase,
+                body: body(mind: minds[index], tailCurl: poses[index].tailCurl),
+                antennaAngle: poses[index].antennaAngle,
+                legPhase: poses[index].legPhase,
+                tailCurl: poses[index].tailCurl
+            )
+        }
     }
 
     public func surfaceModel() -> AquariumSurface {
         AquariumSurface(tank: tank, moss: moss)
     }
 
-    public func allInsideTank() -> Bool {
-        maxGlassPenetration() <= 1e-6
-    }
-
-    public func noneFloating() -> Bool {
-        maxFeetToSurface() <= motion.feetTolerance
-    }
-
-    public func maxGlassPenetration() -> Double {
-        let surface = surfaceModel()
-        var worst = 0.0
-        for pose in poses {
-            for point in ShrimpGeometry.worldParts(
-                spec: spec,
-                feet: pose.feet,
-                normal: pose.normal,
-                heading: pose.heading
-            ) {
-                worst = max(worst, surface.penetration(point))
-            }
-        }
-        return worst
-    }
-
-    public func maxFeetToSurface() -> Double {
-        let surface = surfaceModel()
-        var worst = 0.0
-        for pose in poses {
-            worst = max(worst, feetGap(pose, surface: surface))
-        }
-        return worst
+    public func body(for pose: ShrimpPose) -> ShrimpBody {
+        ShrimpBody.make(look: look, lengthIn: lengthIn, antennaAngle: pose.antennaAngle, tailCurl: pose.tailCurl)
     }
 
     public func minimumPairSpacing() -> Double {
@@ -239,56 +175,25 @@ public struct ShrimpColony: Sendable {
         return best
     }
 
-    private mutating func rehome() {
-        let surface = surfaceModel()
-        for index in poses.indices {
-            var pose = poses[index]
-            if pose.surface == .moss || pose.surface == .substrate {
-                let sample = surface.floorSample(x: pose.x, z: pose.z)
-                pose = Self.makePose(
-                    feet: sample.point,
-                    headingRadians: minds[index].headingRadians,
-                    surface: surface,
-                    phase: pose.phase,
-                    spec: spec,
-                    antennaTwitch: pose.antennaTwitch,
-                    antennaSwaySpeed: pose.antennaSwaySpeed,
-                    legPhase: pose.legPhase,
-                    tailCurl: pose.tailCurl
-                )
-            } else if pose.surface.isGlass, let wall = pose.surface.glassWall {
-                if surface.distanceToWall(wall, x: pose.x, z: pose.z) > 0.05 {
-                    let sample = surface.floorSample(x: pose.x, z: pose.z)
-                    pose = Self.makePose(
-                        feet: sample.point,
-                        headingRadians: minds[index].headingRadians,
-                        surface: surface,
-                        phase: .idlePicking,
-                        spec: spec
-                    )
-                    minds[index].phaseAge = 0
-                    minds[index].phaseLimit = minds[index].rng.range(
-                        motion.idleDuration.lowerBound,
-                        motion.idleDuration.upperBound
-                    )
-                }
-            }
-            poses[index] = Self.contain(pose, surface: surface, spec: spec, motion: motion)
-        }
+    private func body(mind: ShrimpMind, tailCurl: Double) -> ShrimpBody {
+        ShrimpBody.make(
+            look: look,
+            lengthIn: lengthIn,
+            antennaAngle: sin(mind.antennaPhase) * 0.18,
+            tailCurl: tailCurl
+        )
     }
 
-    private mutating func advance(index: Int, deltaTime: Double) {
-        minds[index].elapsed += deltaTime
-        minds[index].phaseAge += deltaTime
+    private mutating func advance(index: Int, dt: Double) {
+        minds[index].phaseAge += dt
+        let sway = poses[index].phase == .walking || poses[index].phase == .glassVisit ? 12.0 : 4.0
+        minds[index].antennaPhase += dt * sway
         var pose = poses[index]
-        let sway = pose.phase == .walking || pose.phase == .glassVisit ? 14.0 : 5.0
-        pose.antennaSwaySpeed = sway
-        pose.antennaTwitch = sin(minds[index].elapsed * sway + Double(index) * 0.7)
-        pose.legPhase = minds[index].elapsed * (pose.phase == .walking ? 10 : 3)
+        pose.antennaAngle = sin(minds[index].antennaPhase) * 0.18
+        pose.legPhase += dt * (pose.phase == .walking ? 10 : 3)
 
         guard locomotion == .crawl else {
             pose.phase = .paused
-            pose.tailCurl = 0
             poses[index] = pose
             return
         }
@@ -297,475 +202,460 @@ public struct ShrimpColony: Sendable {
         switch pose.phase {
         case .idlePicking, .settling, .paused:
             pose.tailCurl = 0
-            pose = stickToCurrentSurface(pose, mind: minds[index], surface: surface)
+            let previousOrientation = pose.orientation
+            pose = Self.floorPose(
+                feet: pose.feet,
+                heading: minds[index].heading,
+                surface: surface,
+                phase: pose.phase,
+                body: body(mind: minds[index], tailCurl: 0),
+                antennaAngle: pose.antennaAngle,
+                legPhase: pose.legPhase,
+                tailCurl: 0
+            )
+            let turn = previousOrientation.angle(to: pose.orientation)
+            if turn > 10 * .pi / 180 {
+                let blended = ShrimpQuat.slerp(previousOrientation, pose.orientation, t: (10 * .pi / 180) / turn)
+                let up = blended.rotate(SurfaceVec3(x: 0, y: 1, z: 0))
+                let forward = blended.rotate(SurfaceVec3(x: 0, y: 0, z: 1))
+                pose.upX = up.x
+                pose.upY = up.y
+                pose.upZ = up.z
+                pose.forwardX = forward.x
+                pose.forwardY = forward.y
+                pose.forwardZ = forward.z
+                pose.qx = blended.x
+                pose.qy = blended.y
+                pose.qz = blended.z
+                pose.qw = blended.w
+            }
             if minds[index].phaseAge >= minds[index].phaseLimit {
-                chooseNextPhase(index: index, pose: &pose, surface: surface)
+                chooseNext(index: index, pose: &pose, surface: surface)
             }
         case .walking:
-            pose.tailCurl = 0
-            pose = walkOnFloor(pose, index: index, deltaTime: deltaTime, surface: surface)
+            pose = walk(pose, index: index, dt: dt, surface: surface)
             if minds[index].phaseAge >= minds[index].phaseLimit {
-                beginIdle(index: index, pose: &pose)
+                begin(.idlePicking, index: index, pose: &pose)
             }
         case .glassVisit:
-            pose.tailCurl = 0
-            pose = advanceGlassVisit(pose, index: index, deltaTime: deltaTime, surface: surface)
+            pose = visit(pose, index: index, surface: surface)
+            if pose.phase == .idlePicking {
+                minds[index].heading = pose.headingRadians
+                minds[index].phaseAge = 0
+                minds[index].phaseLimit = minds[index].rng.range(
+                    motion.idleDuration.lowerBound,
+                    motion.idleDuration.upperBound
+                )
+            }
         case .flicking:
-            pose = advanceFlick(pose, index: index, deltaTime: deltaTime, surface: surface)
+            pose = flick(pose, index: index, dt: dt, surface: surface)
+        case .drifting:
+            pose = drift(pose, index: index, surface: surface)
         }
-
-        pose.headingRadians = minds[index].headingRadians
-        let previous = poses[index]
-        let contained = Self.contain(pose, surface: surface, spec: spec, motion: motion)
-        let correction = previous.feet.distance(to: contained.feet)
-        if locomotion == .crawl, pose.phase != .flicking, previous.phase != .flicking, correction > 0.08 {
-            var held = previous
-            minds[index].headingRadians += .pi / 2
-            held.headingRadians = minds[index].headingRadians
-            poses[index] = held
-        } else {
-            poses[index] = contained
-        }
+        poses[index] = pose
     }
 
-    private mutating func chooseNextPhase(index: Int, pose: inout ShrimpPose, surface: AquariumSurface) {
+    private mutating func chooseNext(index: Int, pose: inout ShrimpPose, surface: AquariumSurface) {
         if pose.phase == .settling {
-            beginWalk(index: index, pose: &pose)
+            begin(.walking, index: index, pose: &pose)
             return
         }
         let roll = minds[index].rng.unit()
-        let idleCut = motion.idleWeight
-        let walkCut = idleCut + motion.walkWeight
-        let glassCut = walkCut + motion.glassWeight
-        if roll < idleCut {
-            beginIdle(index: index, pose: &pose)
-        } else if roll < walkCut {
-            beginWalk(index: index, pose: &pose)
-        } else if roll < glassCut {
-            beginGlassVisit(index: index, pose: &pose, surface: surface)
+        if roll < motion.idleWeight {
+            begin(.idlePicking, index: index, pose: &pose)
+        } else if roll < motion.idleWeight + motion.walkWeight {
+            begin(.walking, index: index, pose: &pose)
+        } else if roll < motion.idleWeight + motion.walkWeight + motion.glassWeight {
+            beginVisit(index: index, pose: &pose, surface: surface)
+        } else if beginFlick(index: index, pose: pose, surface: surface) {
+            pose.phase = .flicking
         } else {
-            beginFlick(index: index, pose: &pose)
+            begin(.idlePicking, index: index, pose: &pose)
         }
     }
 
-    private mutating func beginIdle(index: Int, pose: inout ShrimpPose) {
-        pose.phase = .idlePicking
+    private mutating func begin(_ phase: CrawlPhase, index: Int, pose: inout ShrimpPose) {
+        pose.phase = phase
         minds[index].phaseAge = 0
-        minds[index].phaseLimit = minds[index].rng.range(
-            motion.idleDuration.lowerBound,
-            motion.idleDuration.upperBound
-        )
+        switch phase {
+        case .idlePicking:
+            minds[index].phaseLimit = minds[index].rng.range(motion.idleDuration.lowerBound, motion.idleDuration.upperBound)
+        case .walking:
+            minds[index].phaseLimit = minds[index].rng.range(motion.walkDuration.lowerBound, motion.walkDuration.upperBound)
+            minds[index].heading = minds[index].heading
+        case .settling:
+            minds[index].phaseLimit = minds[index].rng.range(motion.settleDuration.lowerBound, motion.settleDuration.upperBound)
+        case .drifting:
+            minds[index].phaseLimit = minds[index].rng.range(motion.driftDuration.lowerBound, motion.driftDuration.upperBound)
+        default:
+            minds[index].phaseLimit = motion.maxDuration(for: phase)
+        }
+        pose.headingRadians = minds[index].heading
     }
 
-    private mutating func beginWalk(index: Int, pose: inout ShrimpPose) {
-        pose.phase = .walking
-        minds[index].phaseAge = 0
-        minds[index].phaseLimit = minds[index].rng.range(
-            motion.walkDuration.lowerBound,
-            motion.walkDuration.upperBound
-        )
-        minds[index].headingRadians += minds[index].rng.signed(motion.headingJitter)
-        pose.headingRadians = minds[index].headingRadians
-    }
-
-    private mutating func beginGlassVisit(index: Int, pose: inout ShrimpPose, surface: AquariumSurface) {
-        let nearest = surface.nearestWall(x: pose.x, z: pose.z)
+    private mutating func beginVisit(index: Int, pose: inout ShrimpPose, surface: AquariumSurface) {
+        let wall = surface.nearestWall(x: pose.x, z: pose.z).wall
         pose.phase = .glassVisit
         minds[index].phaseAge = 0
-        minds[index].glassStage = .approaching
-        minds[index].glassWall = nearest.wall
-        minds[index].glassAlong = surface.alongWall(nearest.wall, x: pose.x, z: pose.z)
-        minds[index].glassHeight = pose.y
-        minds[index].glassTargetHeight = surface.gravelY + minds[index].rng.range(
+        let clearance = lengthIn * 1.4
+        let distance = max(0, surface.nearestWall(x: pose.x, z: pose.z).distance - clearance)
+        minds[index].phaseLimit = motion.glassVisitDuration + 0.45 + distance / max(0.05, motion.walkSpeedBodyLengths * lengthIn)
+        minds[index].visitWall = wall
+        minds[index].visitStart = pose.feet
+        minds[index].visitStartQ = pose.orientation
+        minds[index].visitGraze = surface.gravelY + minds[index].rng.range(
             motion.glassGrazeHeight.lowerBound,
             motion.glassGrazeHeight.upperBound
         )
-        minds[index].headingRadians = headingTowardWall(nearest.wall)
-        pose.headingRadians = minds[index].headingRadians
     }
 
-    private mutating func beginFlick(index: Int, pose: inout ShrimpPose) {
-        pose.phase = .flicking
-        minds[index].phaseAge = 0
-        minds[index].phaseLimit = motion.flickDuration
-        minds[index].flickDistance = lengthIn * minds[index].rng.range(
+    private mutating func beginFlick(index: Int, pose: ShrimpPose, surface: AquariumSurface) -> Bool {
+        let distance = lengthIn * minds[index].rng.range(
             motion.flickBodyLengths.lowerBound,
             motion.flickBodyLengths.upperBound
         )
-        minds[index].flickTraveled = 0
-        pose.tailCurl = 0
+        let back = minds[index].heading + .pi
+        let target = SurfaceVec3(
+            x: pose.x + sin(back) * distance,
+            y: pose.y,
+            z: pose.z + cos(back) * distance
+        )
+        let body = body(mind: minds[index], tailCurl: 1)
+        guard Self.fits(feet: target, heading: minds[index].heading, surface: surface, body: body) else {
+            return false
+        }
+        minds[index].phaseAge = 0
+        minds[index].phaseLimit = motion.flickDuration
+        minds[index].flickDistance = distance
+        minds[index].flickHeading = minds[index].heading
+        minds[index].flickOrigin = pose.feet
+        return true
     }
 
-    private mutating func walkOnFloor(
-        _ pose: ShrimpPose,
-        index: Int,
-        deltaTime: Double,
-        surface: AquariumSurface
-    ) -> ShrimpPose {
-        var next = pose
-        minds[index].headingRadians += minds[index].rng.signed(0.15) * deltaTime
-        applyFloorBias(index: index, pose: pose, surface: surface)
+    private mutating func walk(_ pose: ShrimpPose, index: Int, dt: Double, surface: AquariumSurface) -> ShrimpPose {
+        var desired = minds[index].heading + minds[index].rng.signed(0.2) * dt
+        let nearest = surface.nearestWall(x: pose.x, z: pose.z)
+        if nearest.distance < lengthIn * 1.6 {
+            desired = Self.blend(desired, toward: Self.away(nearest.wall), amount: 0.04)
+        }
+        minds[index].heading = Self.turn(minds[index].heading, toward: desired, maxStep: 10 * .pi / 180)
         let speed = motion.walkSpeedBodyLengths * lengthIn
-        let hx = sin(minds[index].headingRadians)
-        let hz = cos(minds[index].headingRadians)
-        let x = pose.x + hx * speed * deltaTime
-        let z = pose.z + hz * speed * deltaTime
-        let sample = surface.floorSample(x: x, z: z)
-        next = Self.makePose(
-            feet: sample.point,
-            headingRadians: minds[index].headingRadians,
+        let next = SurfaceVec3(
+            x: pose.x + sin(minds[index].heading) * speed * dt,
+            y: pose.y,
+            z: pose.z + cos(minds[index].heading) * speed * dt
+        )
+        return Self.floorPose(
+            feet: next,
+            heading: minds[index].heading,
             surface: surface,
             phase: .walking,
-            spec: spec,
-            antennaTwitch: pose.antennaTwitch,
-            antennaSwaySpeed: pose.antennaSwaySpeed,
-            legPhase: pose.legPhase,
-            tailCurl: 0
-        )
-        return next
-    }
-
-    private mutating func applyFloorBias(index: Int, pose: ShrimpPose, surface: AquariumSurface) {
-        let nearest = surface.nearestWall(x: pose.x, z: pose.z)
-        if nearest.distance < lengthIn * 1.4 {
-            let inward = headingAwayFromWall(nearest.wall)
-            minds[index].headingRadians = blendHeading(minds[index].headingRadians, toward: inward, amount: 0.08)
-        }
-        if let moss, !moss.contains(x: pose.x, z: pose.z), minds[index].rng.chance(0.01) {
-            let toward = atan2(moss.x - pose.x, moss.z - pose.z)
-            minds[index].headingRadians = blendHeading(minds[index].headingRadians, toward: toward, amount: 0.2)
-        }
-        let centerPull = atan2(-pose.x, -pose.z)
-        minds[index].headingRadians = blendHeading(minds[index].headingRadians, toward: centerPull, amount: 0.01)
-    }
-
-    private mutating func advanceGlassVisit(
-        _ pose: ShrimpPose,
-        index: Int,
-        deltaTime: Double,
-        surface: AquariumSurface
-    ) -> ShrimpPose {
-        let wall = minds[index].glassWall
-        switch minds[index].glassStage {
-        case .approaching:
-            let before = surface.distanceToWall(wall, x: pose.x, z: pose.z)
-            let next = walkTowardWall(pose, index: index, deltaTime: deltaTime, surface: surface, wall: wall)
-            let after = surface.distanceToWall(wall, x: next.x, z: next.z)
-            let reach = max(motion.glassApproachDistance, lengthIn * spec.antennaLength + lengthIn * 0.35)
-            if after <= reach || after >= before - 1e-5 {
-                minds[index].glassStage = .aligning
-                minds[index].phaseAge = 0
-                minds[index].headingRadians = headingAlongWall(wall)
-            } else if minds[index].phaseAge > 8 {
-                var aborted = next
-                beginIdle(index: index, pose: &aborted)
-                return aborted
-            }
-            return next
-        case .aligning:
-            minds[index].headingRadians = headingAlongWall(wall)
-            let next = walkTowardWall(pose, index: index, deltaTime: deltaTime, surface: surface, wall: wall, heading: headingAlongWall(wall), stepTowardWall: true)
-            let after = surface.distanceToWall(wall, x: next.x, z: next.z)
-            if after <= lengthIn * 0.50 || minds[index].phaseAge > 2.5 {
-                minds[index].glassStage = .mounting
-                minds[index].phaseAge = 0
-                minds[index].glassAlong = surface.alongWall(wall, x: next.x, z: next.z)
-                minds[index].glassHeight = next.y
-                minds[index].glassApproachX = next.x
-                minds[index].glassApproachZ = next.z
-            }
-            return next
-        case .mounting:
-            let t = min(1, minds[index].phaseAge / 0.80)
-            let wallPoint = wallPoint(wall: wall, along: minds[index].glassAlong, surface: surface)
-            let x = minds[index].glassApproachX + (wallPoint.x - minds[index].glassApproachX) * t
-            let z = minds[index].glassApproachZ + (wallPoint.z - minds[index].glassApproachZ) * t
-            if t >= 1 {
-                minds[index].glassStage = .climbing
-                minds[index].phaseAge = 0
-                minds[index].glassHeight = surface.floorHeight(x: wallPoint.x, z: wallPoint.z)
-                return glassPose(
-                    wall: wall,
-                    along: minds[index].glassAlong,
-                    y: minds[index].glassHeight,
-                    heading: alongWallHeading(wall),
-                    pose: pose,
-                    surface: surface,
-                    phase: .glassVisit
-                )
-            }
-            let sample = surface.floorSample(x: x, z: z)
-            var mounting = glassPose(
-                wall: wall,
-                along: surface.alongWall(wall, x: x, z: z),
-                y: sample.point.y,
-                heading: alongWallHeading(wall),
-                pose: pose,
-                surface: surface,
-                phase: .glassVisit
-            )
-            mounting.x = sample.point.x
-            mounting.z = sample.point.z
-            mounting.surface = sample.surface
-            return mounting
-        case .climbing:
-            let t = min(1, minds[index].phaseAge / motion.glassClimbDuration)
-            let y = minds[index].glassHeight + (minds[index].glassTargetHeight - minds[index].glassHeight) * t
-            if t >= 1 {
-                minds[index].glassStage = .grazing
-                minds[index].phaseAge = 0
-                minds[index].phaseLimit = minds[index].rng.range(
-                    motion.glassGrazeDuration.lowerBound,
-                    motion.glassGrazeDuration.upperBound
-                )
-            }
-            return glassPose(
-                wall: wall,
-                along: minds[index].glassAlong,
-                y: y,
-                heading: alongWallHeading(wall),
-                pose: pose,
-                surface: surface,
-                phase: .glassVisit
-            )
-        case .grazing:
-            let drift = minds[index].rng.signed(0.12) * deltaTime
-            minds[index].glassAlong += drift
-            minds[index].headingRadians += minds[index].rng.signed(0.2) * deltaTime
-            let alongHeading = SurfaceVec3(
-                x: wall == .front || wall == .back ? 1 : 0,
-                y: 0.15,
-                z: wall == .left || wall == .right ? 1 : 0
-            )
-            let grazed = glassPose(
-                wall: wall,
-                along: minds[index].glassAlong,
-                y: minds[index].glassTargetHeight,
-                heading: alongHeading,
-                pose: pose,
-                surface: surface,
-                phase: .glassVisit
-            )
-            if minds[index].phaseAge >= minds[index].phaseLimit {
-                minds[index].glassStage = .descending
-                minds[index].phaseAge = 0
-                minds[index].glassHeight = grazed.y
-            }
-            return grazed
-        case .descending:
-            let t = min(1, minds[index].phaseAge / motion.glassDescendDuration)
-            let floorY = surface.floorHeight(
-                x: wall == .left || wall == .right ? surface.glassX(wall) : minds[index].glassAlong,
-                z: wall == .front || wall == .back ? surface.glassZ(wall) : minds[index].glassAlong
-            )
-            let y = minds[index].glassHeight + (floorY - minds[index].glassHeight) * t
-            if t >= 1 {
-                minds[index].glassStage = .dismounting
-                minds[index].phaseAge = 0
-                let wallPoint = wallPoint(wall: wall, along: minds[index].glassAlong, surface: surface)
-                minds[index].glassApproachX = wallPoint.x
-                minds[index].glassApproachZ = wallPoint.z
-            }
-            return glassPose(
-                wall: wall,
-                along: minds[index].glassAlong,
-                y: y,
-                heading: alongWallHeading(wall),
-                pose: pose,
-                surface: surface,
-                phase: .glassVisit
-            )
-        case .dismounting:
-            let t = min(1, minds[index].phaseAge / 0.80)
-            let land = landPoint(wall: wall, along: minds[index].glassAlong, surface: surface)
-            let x = minds[index].glassApproachX + (land.x - minds[index].glassApproachX) * t
-            let z = minds[index].glassApproachZ + (land.z - minds[index].glassApproachZ) * t
-            let sample = surface.floorSample(x: x, z: z)
-            var landed = glassPose(
-                wall: wall,
-                along: minds[index].glassAlong,
-                y: sample.point.y,
-                heading: alongWallHeading(wall),
-                pose: pose,
-                surface: surface,
-                phase: .glassVisit
-            )
-            landed.x = sample.point.x
-            landed.z = sample.point.z
-            landed.surface = sample.surface
-            landed.antennaTwitch = pose.antennaTwitch
-            landed.antennaSwaySpeed = pose.antennaSwaySpeed
-            landed.legPhase = pose.legPhase
-            if t >= 1 {
-                minds[index].headingRadians = headingAwayFromWall(wall)
-                beginIdle(index: index, pose: &landed)
-            }
-            return landed
-        }
-    }
-
-    private mutating func walkTowardWall(
-        _ pose: ShrimpPose,
-        index: Int,
-        deltaTime: Double,
-        surface: AquariumSurface,
-        wall: GlassWall,
-        heading: Double? = nil,
-        stepTowardWall: Bool = false
-    ) -> ShrimpPose {
-        minds[index].headingRadians = heading ?? headingTowardWall(wall)
-        let speed = motion.walkSpeedBodyLengths * lengthIn
-        let hx: Double
-        let hz: Double
-        if stepTowardWall {
-            switch wall {
-            case .right: hx = 1; hz = 0
-            case .left: hx = -1; hz = 0
-            case .front: hx = 0; hz = 1
-            case .back: hx = 0; hz = -1
-            }
-        } else {
-            hx = sin(minds[index].headingRadians)
-            hz = cos(minds[index].headingRadians)
-        }
-        let x = pose.x + hx * speed * deltaTime
-        let z = pose.z + hz * speed * deltaTime
-        let sample = surface.floorSample(x: x, z: z)
-        return Self.makePose(
-            feet: sample.point,
-            headingRadians: minds[index].headingRadians,
-            surface: surface,
-            phase: .glassVisit,
-            spec: spec,
-            antennaTwitch: pose.antennaTwitch,
-            antennaSwaySpeed: pose.antennaSwaySpeed,
+            body: body(mind: minds[index], tailCurl: 0),
+            antennaAngle: pose.antennaAngle,
             legPhase: pose.legPhase,
             tailCurl: 0
         )
     }
 
-    private mutating func advanceFlick(
-        _ pose: ShrimpPose,
-        index: Int,
-        deltaTime: Double,
-        surface: AquariumSurface
-    ) -> ShrimpPose {
-        var next = pose
-        next.tailCurl = min(1, minds[index].phaseAge / motion.flickDuration)
-        let remaining = max(0, minds[index].flickDistance - minds[index].flickTraveled)
-        let speed = minds[index].flickDistance / motion.flickDuration
-        let step = min(remaining, speed * deltaTime)
-        minds[index].flickTraveled += step
-        let backX = -sin(minds[index].headingRadians)
-        let backZ = -cos(minds[index].headingRadians)
+    private func visit(_ pose: ShrimpPose, index: Int, surface: AquariumSurface) -> ShrimpPose {
+        let wall = minds[index].visitWall
+        let start = minds[index].visitStart
+        let graze = minds[index].visitGraze
+        let along = surface.alongWall(wall, x: start.x, z: start.z)
+        let base = Self.wallPoint(wall: wall, along: along, y: surface.gravelY, surface: surface)
+        let top = Self.wallPoint(wall: wall, along: along, y: graze, surface: surface)
+        let land = Self.inward(wall: wall, along: along, distance: lengthIn * 0.9, surface: surface)
 
-        if pose.surface.isGlass, let wall = pose.surface.glassWall {
-            minds[index].glassHeight = max(surface.gravelY, pose.y - step)
-            next = glassPose(
-                wall: wall,
-                along: surface.alongWall(wall, x: pose.x, z: pose.z),
-                y: minds[index].glassHeight,
-                heading: pose.heading,
-                pose: pose,
-                surface: surface,
-                phase: .flicking
-            )
-            next.tailCurl = pose.tailCurl
+        let feet: SurfaceVec3
+        let orientation: ShrimpQuat
+        let onGlass: Bool
+        let floorQ = ShrimpQuat.frame(up: SurfaceVec3(x: 0, y: 1, z: 0), forward: Self.forward(heading: Self.toward(wall)))
+        let alongQ = ShrimpQuat.frame(up: SurfaceVec3(x: 0, y: 1, z: 0), forward: Self.along(wall))
+        let climbQ = ShrimpQuat.frame(up: surface.glassNormal(wall), forward: SurfaceVec3(x: 0, y: 1, z: 0))
+        let grazeQ = ShrimpQuat.frame(up: surface.glassNormal(wall), forward: Self.along(wall))
+        let descendQ = ShrimpQuat.frame(up: surface.glassNormal(wall), forward: SurfaceVec3(x: 0, y: -1, z: 0))
+        let landQ = ShrimpQuat.frame(up: SurfaceVec3(x: 0, y: 1, z: 0), forward: Self.forward(heading: Self.away(wall)))
+        let bodyNow = body(mind: minds[index], tailCurl: 0)
+        let approachClearance = max(
+            Self.extentTowardWall(wall: wall, orientation: floorQ, body: bodyNow),
+            Self.extentTowardWall(wall: wall, orientation: alongQ, body: bodyNow)
+        ) + 0.08
+        let approach = Self.inward(wall: wall, along: along, distance: approachClearance, surface: surface)
+        let approachDistance = start.distance(to: approach)
+        let approachTime = max(0.2, approachDistance / max(0.05, motion.walkSpeedBodyLengths * lengthIn))
+        let climbU = min(1, max(0, (minds[index].phaseAge - approachTime - 0.45) / motion.glassVisitDuration))
+        let startQ = minds[index].visitStartQ
+        if minds[index].phaseAge < 0.45 {
+            feet = start
+            orientation = ShrimpQuat.slerp(startQ, floorQ, t: Self.smooth(minds[index].phaseAge / 0.45))
+            onGlass = false
+        } else if minds[index].phaseAge < 0.45 + approachTime {
+            let t = Self.smooth((minds[index].phaseAge - 0.45) / approachTime)
+            feet = Self.lerp(start, approach, t)
+            orientation = floorQ
+            onGlass = false
+        } else if climbU < 0.12 {
+            feet = approach
+            orientation = ShrimpQuat.slerp(floorQ, alongQ, t: Self.smooth(climbU / 0.12))
+            onGlass = false
+        } else if climbU < 0.28 {
+            let t = Self.smooth((climbU - 0.12) / 0.16)
+            feet = approach
+            orientation = ShrimpQuat.slerp(alongQ, climbQ, t: t)
+            onGlass = false
+        } else if climbU < 0.46 {
+            let t = Self.smooth((climbU - 0.28) / 0.18)
+            feet = Self.lerp(approach, base, t)
+            orientation = climbQ
+            onGlass = true
+        } else if climbU < 0.62 {
+            feet = Self.lerp(base, top, Self.smooth((climbU - 0.46) / 0.28))
+            orientation = climbQ
+            onGlass = true
+        } else if climbU < 0.70 {
+            feet = top
+            orientation = ShrimpQuat.slerp(climbQ, grazeQ, t: Self.smooth((climbU - 0.58) / 0.12))
+            onGlass = true
+        } else if climbU < 0.86 {
+            let t = Self.smooth((climbU - 0.70) / 0.16)
+            feet = Self.lerp(top, base, t)
+            orientation = ShrimpQuat.slerp(grazeQ, descendQ, t: min(1, t * 2))
+            onGlass = true
         } else {
-            let x = pose.x + backX * step
-            let z = pose.z + backZ * step
-            let sample = surface.floorSample(x: x, z: z)
-            next = Self.makePose(
-                feet: sample.point,
-                headingRadians: minds[index].headingRadians,
+            let t = Self.smooth((climbU - 0.86) / 0.14)
+            feet = Self.lerp(base, land, t)
+            orientation = ShrimpQuat.slerp(descendQ, landQ, t: t)
+            onGlass = t < 0.15
+        }
+
+        if climbU >= 1 && minds[index].phaseAge >= approachTime + 0.45 {
+            return Self.floorPose(
+                feet: land,
+                heading: Self.away(wall),
                 surface: surface,
-                phase: .flicking,
-                spec: spec,
-                antennaTwitch: pose.antennaTwitch,
-                antennaSwaySpeed: pose.antennaSwaySpeed,
+                phase: .idlePicking,
+                body: body(mind: minds[index], tailCurl: 0),
+                antennaAngle: pose.antennaAngle,
                 legPhase: pose.legPhase,
-                tailCurl: next.tailCurl
+                tailCurl: 0
             )
         }
 
-        if minds[index].phaseAge >= motion.flickDuration || minds[index].flickTraveled >= minds[index].flickDistance - 1e-9 {
-            next.phase = .settling
-            next.tailCurl = 0
-            minds[index].phaseAge = 0
-            minds[index].phaseLimit = minds[index].rng.range(
-                motion.settleDuration.lowerBound,
-                motion.settleDuration.upperBound
+        let up = orientation.rotate(SurfaceVec3(x: 0, y: 1, z: 0))
+        let forward = orientation.rotate(SurfaceVec3(x: 0, y: 0, z: 1))
+        var next = pose
+        next.qx = orientation.x
+        next.qy = orientation.y
+        next.qz = orientation.z
+        next.qw = orientation.w
+        next.x = feet.x
+        next.y = max(feet.y, surface.innerMinY + lengthIn * 0.15)
+        next.z = feet.z
+        next.upX = up.x
+        next.upY = up.y
+        next.upZ = up.z
+        next.forwardX = forward.x
+        next.forwardY = forward.y
+        next.forwardZ = forward.z
+        next.surface = onGlass ? .glass(wall) : surface.floorSurface(x: feet.x, z: feet.z)
+        next.phase = .glassVisit
+        next.headingRadians = minds[index].heading
+        next.tailCurl = 0
+        if !onGlass {
+            let clamped = Self.clampFloor(
+                feet: next.feet,
+                orientation: next.orientation,
+                surface: surface,
+                body: body(mind: minds[index], tailCurl: 0)
             )
+            next.x = clamped.x
+            next.z = clamped.z
+            next.y = surface.floorHeight(x: next.x, z: next.z)
+        }
+        let lowest = body(mind: minds[index], tailCurl: 0).lowestPoint(feet: next.feet, orientation: next.orientation)
+        let floor = surface.floorHeight(x: next.x, z: next.z)
+        if lowest < floor {
+            next.y += floor - lowest
         }
         return next
     }
 
-    private func stickToCurrentSurface(_ pose: ShrimpPose, mind: ShrimpMind, surface: AquariumSurface) -> ShrimpPose {
-        if pose.surface.isGlass, let wall = pose.surface.glassWall {
-            return glassPose(
-                wall: wall,
-                along: surface.alongWall(wall, x: pose.x, z: pose.z),
-                y: pose.y,
-                heading: pose.heading,
-                pose: pose,
-                surface: surface,
-                phase: pose.phase
-            )
+    private static func extentTowardWall(wall: GlassWall, orientation: ShrimpQuat, body: ShrimpBody) -> Double {
+        let points = body.worldPoints(feet: SurfaceVec3(x: 0, y: 0, z: 0), orientation: orientation)
+        switch wall {
+        case .right: return points.map(\.x).max() ?? 0
+        case .left: return -(points.map(\.x).min() ?? 0)
+        case .front: return points.map(\.z).max() ?? 0
+        case .back: return -(points.map(\.z).min() ?? 0)
         }
-        let sample = surface.floorSample(x: pose.x, z: pose.z)
-        return Self.makePose(
-            feet: sample.point,
-            headingRadians: mind.headingRadians,
-            surface: surface,
-            phase: pose.phase,
-            spec: spec,
-            antennaTwitch: pose.antennaTwitch,
-            antennaSwaySpeed: pose.antennaSwaySpeed,
-            legPhase: pose.legPhase,
-            tailCurl: pose.tailCurl
+    }
+
+    private mutating func flick(_ pose: ShrimpPose, index: Int, dt: Double, surface: AquariumSurface) -> ShrimpPose {
+        let t = min(1, minds[index].phaseAge / motion.flickDuration)
+        let back = minds[index].flickHeading + .pi
+        let traveled = minds[index].flickDistance * t
+        let lift = sin(t * .pi) * lengthIn * motion.flickLiftBodyLengths
+        var next = pose
+        next.x = minds[index].flickOrigin.x + sin(back) * traveled
+        next.z = minds[index].flickOrigin.z + cos(back) * traveled
+        next.y = minds[index].flickOrigin.y + lift
+        next.phase = .flicking
+        next.tailCurl = t
+        next.headingRadians = minds[index].flickHeading
+        if t >= 1 {
+            next.phase = .drifting
+            minds[index].phaseAge = 0
+            minds[index].phaseLimit = minds[index].rng.range(motion.driftDuration.lowerBound, motion.driftDuration.upperBound)
+            minds[index].flickOrigin = next.feet
+        }
+        _ = surface
+        _ = dt
+        return next
+    }
+
+    private mutating func drift(_ pose: ShrimpPose, index: Int, surface: AquariumSurface) -> ShrimpPose {
+        let t = min(1, minds[index].phaseAge / minds[index].phaseLimit)
+        let floor = surface.floorSample(x: pose.x, z: pose.z)
+        var next = pose
+        next.y = minds[index].flickOrigin.y + (floor.point.y - minds[index].flickOrigin.y) * Self.smooth(t)
+        next.tailCurl = 1 - t
+        next.phase = .drifting
+        if t >= 1 {
+            var settled = Self.floorPose(
+                feet: floor.point,
+                heading: minds[index].flickHeading,
+                surface: surface,
+                phase: .settling,
+                body: body(mind: minds[index], tailCurl: 0),
+                antennaAngle: pose.antennaAngle,
+                legPhase: pose.legPhase,
+                tailCurl: 0
+            )
+            settled.upX = pose.upX
+            settled.upY = pose.upY
+            settled.upZ = pose.upZ
+            settled.forwardX = pose.forwardX
+            settled.forwardY = pose.forwardY
+            settled.forwardZ = pose.forwardZ
+            settled.qx = pose.qx
+            settled.qy = pose.qy
+            settled.qz = pose.qz
+            settled.qw = pose.qw
+            begin(.settling, index: index, pose: &settled)
+            return settled
+        }
+        return next
+    }
+
+    private static func floorPose(
+        feet: SurfaceVec3,
+        heading: Double,
+        surface: AquariumSurface,
+        phase: CrawlPhase,
+        body: ShrimpBody,
+        antennaAngle: Double,
+        legPhase: Double,
+        tailCurl: Double
+    ) -> ShrimpPose {
+        var sample = surface.floorSample(x: feet.x, z: feet.z)
+        let forward = Self.forward(heading: heading)
+        var orientation = ShrimpQuat.frame(up: sample.normal, forward: forward)
+        var placed = sample.point
+        placed = clampFloor(feet: placed, orientation: orientation, surface: surface, body: body)
+        sample = surface.floorSample(x: placed.x, z: placed.z)
+        placed.y = sample.point.y
+        orientation = ShrimpQuat.frame(up: sample.normal, forward: forward)
+        let up = sample.normal
+        var tangent = forward - up * forward.dot(up)
+        if tangent.length < 1e-8 { tangent = SurfaceVec3(x: 0, y: 0, z: 1) }
+        tangent = tangent.normalized()
+        return ShrimpPose(
+            x: placed.x,
+            y: placed.y,
+            z: placed.z,
+            headingRadians: heading,
+            upX: up.x, upY: up.y, upZ: up.z,
+            forwardX: tangent.x, forwardY: tangent.y, forwardZ: tangent.z,
+            surface: sample.surface,
+            phase: phase,
+            antennaAngle: antennaAngle,
+            legPhase: legPhase,
+            tailCurl: tailCurl,
+            qx: orientation.x,
+            qy: orientation.y,
+            qz: orientation.z,
+            qw: orientation.w
         )
     }
 
-    private func glassPose(
-        wall: GlassWall,
-        along: Double,
-        y: Double,
-        heading: SurfaceVec3,
-        pose: ShrimpPose,
+    private static func clampFloor(
+        feet: SurfaceVec3,
+        orientation: ShrimpQuat,
         surface: AquariumSurface,
-        phase: CrawlPhase
-    ) -> ShrimpPose {
-        let clampedY = min(max(y, surface.gravelY), surface.innerMaxY - lengthIn * 0.2)
-        let sample = surface.glassSample(wall: wall, along: along, y: clampedY)
-        var next = pose
-        next.x = sample.point.x
-        next.y = sample.point.y
-        next.z = sample.point.z
-        next.normalX = sample.normal.x
-        next.normalY = sample.normal.y
-        next.normalZ = sample.normal.z
-        next.surface = .glass(wall)
-        next.phase = phase
-        let up = sample.normal
-        var forward = heading - up * heading.dot(up)
-        if forward.length < 1e-8 {
-            forward = SurfaceVec3(x: 0, y: 1, z: 0)
-        }
-        forward = forward.normalized()
-        next.headingX = forward.x
-        next.headingY = forward.y
-        next.headingZ = forward.z
+        body: ShrimpBody
+    ) -> SurfaceVec3 {
+        var next = feet
+        let points = body.worldPoints(feet: SurfaceVec3(x: 0, y: 0, z: 0), orientation: orientation)
+        let maxX = points.map(\.x).max() ?? 0
+        let minX = points.map(\.x).min() ?? 0
+        let maxZ = points.map(\.z).max() ?? 0
+        let minZ = points.map(\.z).min() ?? 0
+        next.x = min(max(next.x, -surface.innerHalfLength - minX), surface.innerHalfLength - maxX)
+        next.z = min(max(next.z, -surface.innerHalfWidth - minZ), surface.innerHalfWidth - maxZ)
         return next
     }
 
-    private func feetGap(_ pose: ShrimpPose, surface: AquariumSurface) -> Double {
-        if pose.surface.isGlass, let wall = pose.surface.glassWall {
-            return abs(surface.distanceToWall(wall, x: pose.x, z: pose.z))
-        }
-        return abs(pose.y - surface.floorHeight(x: pose.x, z: pose.z))
+    private static func fits(feet: SurfaceVec3, heading: Double, surface: AquariumSurface, body: ShrimpBody) -> Bool {
+        let orientation = ShrimpQuat.frame(up: SurfaceVec3(x: 0, y: 1, z: 0), forward: forward(heading: heading))
+        return body.worldPoints(feet: feet, orientation: orientation).allSatisfy { surface.penetration($0) <= 1e-6 }
     }
 
-    private func headingTowardWall(_ wall: GlassWall) -> Double {
+    private static func spreadStarts(
+        count: Int,
+        surface: AquariumSurface,
+        lengthIn: Double,
+        spacing: Double,
+        rng: inout SplitMix64
+    ) -> [SurfaceVec3] {
+        let golden = Double.pi * (3 - sqrt(5))
+        var points: [SurfaceVec3] = []
+        let margin = lengthIn * 0.8
+        for index in 0..<count {
+            var chosen = surface.floorSample(x: 0, z: 0).point
+            for attempt in 0..<60 {
+                let radius = 0.5 * sqrt(Double(index) + 0.4) + Double(attempt) * 0.1
+                let angle = Double(index) * golden + Double(attempt) * 0.31 + rng.signed(0.02)
+                let x = min(max(radius * cos(angle), -surface.innerHalfLength + margin), surface.innerHalfLength - margin)
+                let z = min(max(radius * sin(angle) * 0.5, -surface.innerHalfWidth + margin), surface.innerHalfWidth - margin)
+                let candidate = surface.floorSample(x: x, z: z).point
+                if points.allSatisfy({ hypot($0.x - candidate.x, $0.z - candidate.z) >= spacing }) {
+                    chosen = candidate
+                    break
+                }
+            }
+            points.append(chosen)
+        }
+        return points
+    }
+
+    private static func approachPoint(wall: GlassWall, along: Double, surface: AquariumSurface, lengthIn: Double) -> SurfaceVec3 {
+        inward(wall: wall, along: along, distance: lengthIn * 0.85, surface: surface)
+    }
+
+    private static func inward(wall: GlassWall, along: Double, distance: Double, surface: AquariumSurface) -> SurfaceVec3 {
+        switch wall {
+        case .right: return surface.floorSample(x: surface.innerHalfLength - distance, z: along).point
+        case .left: return surface.floorSample(x: -surface.innerHalfLength + distance, z: along).point
+        case .front: return surface.floorSample(x: along, z: surface.innerHalfWidth - distance).point
+        case .back: return surface.floorSample(x: along, z: -surface.innerHalfWidth + distance).point
+        }
+    }
+
+    private static func wallPoint(wall: GlassWall, along: Double, y: Double, surface: AquariumSurface) -> SurfaceVec3 {
+        surface.glassSample(wall: wall, along: along, y: y).point
+    }
+
+    private static func toward(_ wall: GlassWall) -> Double {
         switch wall {
         case .right: return .pi / 2
         case .left: return -.pi / 2
@@ -774,264 +664,54 @@ public struct ShrimpColony: Sendable {
         }
     }
 
-    private func safeGlassY(_ surface: AquariumSurface) -> Double {
-        surface.innerMinY + lengthIn * 0.55 + 0.08
+    private static func away(_ wall: GlassWall) -> Double { toward(wall) + .pi }
+
+    private static func forward(heading: Double) -> SurfaceVec3 {
+        SurfaceVec3(x: sin(heading), y: 0, z: cos(heading))
     }
 
-    private func alongWallHeading(_ wall: GlassWall) -> SurfaceVec3 {
+    private static func along(_ wall: GlassWall) -> SurfaceVec3 {
         switch wall {
         case .left, .right: return SurfaceVec3(x: 0, y: 0, z: 1)
         case .front, .back: return SurfaceVec3(x: 1, y: 0, z: 0)
         }
     }
 
-    private func headingAlongWall(_ wall: GlassWall) -> Double {
-        switch wall {
-        case .left, .right: return 0
-        case .front, .back: return .pi / 2
-        }
+    private static func lerp(_ a: SurfaceVec3, _ b: SurfaceVec3, _ t: Double) -> SurfaceVec3 {
+        a + (b - a) * t
     }
 
-    private func wallPoint(wall: GlassWall, along: Double, surface: AquariumSurface) -> SurfaceVec3 {
-        switch wall {
-        case .left, .right:
-            return SurfaceVec3(x: surface.glassX(wall), y: surface.gravelY, z: along)
-        case .front, .back:
-            return SurfaceVec3(x: along, y: surface.gravelY, z: surface.glassZ(wall))
-        }
+    private static func smooth(_ t: Double) -> Double {
+        let x = min(1, max(0, t))
+        return x * x * (3 - 2 * x)
     }
 
-    private func landPoint(wall: GlassWall, along: Double, surface: AquariumSurface) -> SurfaceVec3 {
-        let inset = lengthIn * 0.95
-        switch wall {
-        case .right:
-            return SurfaceVec3(x: surface.innerHalfLength - inset, y: surface.gravelY, z: along)
-        case .left:
-            return SurfaceVec3(x: -surface.innerHalfLength + inset, y: surface.gravelY, z: along)
-        case .front:
-            return SurfaceVec3(x: along, y: surface.gravelY, z: surface.innerHalfWidth - inset)
-        case .back:
-            return SurfaceVec3(x: along, y: surface.gravelY, z: -surface.innerHalfWidth + inset)
-        }
+    private static func turn(_ current: Double, toward: Double, maxStep: Double) -> Double {
+        var delta = toward - current
+        while delta > .pi { delta -= .pi * 2 }
+        while delta < -.pi { delta += .pi * 2 }
+        return current + min(maxStep, max(-maxStep, delta))
     }
 
-    private func headingAwayFromWall(_ wall: GlassWall) -> Double {
-        headingTowardWall(wall) + .pi
-    }
-
-    private func blendHeading(_ current: Double, toward: Double, amount: Double) -> Double {
+    private static func blend(_ current: Double, toward: Double, amount: Double) -> Double {
         var delta = toward - current
         while delta > .pi { delta -= .pi * 2 }
         while delta < -.pi { delta += .pi * 2 }
         return current + delta * amount
     }
+}
 
-    private static func makePose(
-        feet: SurfaceVec3,
-        headingRadians: Double,
-        surface: AquariumSurface,
-        phase: CrawlPhase,
-        spec: ShrimpBodySpec,
-        antennaTwitch: Double = 0,
-        antennaSwaySpeed: Double = 5,
-        legPhase: Double = 0,
-        tailCurl: Double = 0
-    ) -> ShrimpPose {
-        let sample = surface.floorSample(x: feet.x, z: feet.z)
-        let heading = SurfaceVec3(x: sin(headingRadians), y: 0, z: cos(headingRadians))
-        let up = sample.normal
-        var forward = heading - up * heading.dot(up)
-        if forward.length < 1e-8 {
-            forward = SurfaceVec3(x: 0, y: 0, z: 1)
-        }
-        forward = forward.normalized()
-        _ = spec
-        return ShrimpPose(
-            x: sample.point.x,
-            y: sample.point.y,
-            z: sample.point.z,
-            headingRadians: headingRadians,
-            headingX: forward.x,
-            headingY: forward.y,
-            headingZ: forward.z,
-            normalX: up.x,
-            normalY: up.y,
-            normalZ: up.z,
-            surface: sample.surface,
-            phase: phase,
-            antennaTwitch: antennaTwitch,
-            antennaSwaySpeed: antennaSwaySpeed,
-            legPhase: legPhase,
-            tailCurl: tailCurl
+extension ShrimpLookCatalog {
+    public static func cherryLook(lengthIn: Double) -> ShrimpLook {
+        ShrimpLook(
+            lengthIn: lengthIn,
+            baseColor: "#D9343A",
+            finColor: nil,
+            patterns: [],
+            segmentCount: 6,
+            tailFan: tailFanMedium,
+            antennaLength: 0.80,
+            translucency: 0.10
         )
-    }
-
-    private static func contain(
-        _ pose: ShrimpPose,
-        surface: AquariumSurface,
-        spec: ShrimpBodySpec,
-        motion: ShrimpMotion
-    ) -> ShrimpPose {
-        var next = pose
-        for _ in 0..<32 {
-            let parts = ShrimpGeometry.worldParts(
-                spec: spec,
-                feet: next.feet,
-                normal: next.normal,
-                heading: next.heading
-            )
-            var dx = 0.0
-            var dy = 0.0
-            var dz = 0.0
-            let glassWall = next.surface.glassWall
-            for point in parts {
-                if glassWall != .right, glassWall != .left {
-                    if point.x > surface.innerHalfLength {
-                        dx = min(dx, surface.innerHalfLength - point.x)
-                    }
-                    if point.x < -surface.innerHalfLength {
-                        dx = max(dx, -surface.innerHalfLength - point.x)
-                    }
-                }
-                if glassWall != .front, glassWall != .back {
-                    if point.z > surface.innerHalfWidth {
-                        dz = min(dz, surface.innerHalfWidth - point.z)
-                    }
-                    if point.z < -surface.innerHalfWidth {
-                        dz = max(dz, -surface.innerHalfWidth - point.z)
-                    }
-                }
-                if point.y > surface.innerMaxY {
-                    dy = min(dy, surface.innerMaxY - point.y)
-                }
-                if point.y < surface.innerMinY {
-                    dy = max(dy, surface.innerMinY - point.y)
-                }
-            }
-            if abs(dx) < 1e-9, abs(dy) < 1e-9, abs(dz) < 1e-9 {
-                break
-            }
-            dx -= dx == 0 ? 0 : (dx > 0 ? -1e-4 : 1e-4)
-            dz -= dz == 0 ? 0 : (dz > 0 ? -1e-4 : 1e-4)
-            dy -= dy == 0 ? 0 : (dy > 0 ? -1e-4 : 1e-4)
-            if let wall = glassWall {
-                switch wall {
-                case .left, .right:
-                    next.z += dz
-                    next.y += dy
-                    next.x = surface.glassX(wall)
-                case .front, .back:
-                    next.x += dx
-                    next.y += dy
-                    next.z = surface.glassZ(wall)
-                }
-                next.surface = .glass(wall)
-            } else {
-                next.x += dx
-                next.z += dz
-                let sample = surface.floorSample(x: next.x, z: next.z)
-                next.y = sample.point.y
-                next.normalX = sample.normal.x
-                next.normalY = sample.normal.y
-                next.normalZ = sample.normal.z
-                next.surface = sample.surface
-                let up = sample.normal
-                var forward = SurfaceVec3(
-                    x: sin(next.headingRadians),
-                    y: 0,
-                    z: cos(next.headingRadians)
-                )
-                forward = forward - up * forward.dot(up)
-                if forward.length < 1e-8 {
-                    forward = SurfaceVec3(x: 0, y: 0, z: 1) - up * up.z
-                }
-                forward = forward.normalized()
-                next.headingX = forward.x
-                next.headingY = forward.y
-                next.headingZ = forward.z
-            }
-        }
-        _ = motion
-        let leftover = ShrimpGeometry.worldParts(
-            spec: spec,
-            feet: next.feet,
-            normal: next.normal,
-            heading: next.heading
-        ).map { surface.penetration($0) }.max() ?? 0
-        var remaining = leftover
-        var attempts = 0
-        while remaining > 1e-6, attempts < 12 {
-            attempts += 1
-            if let wall = next.surface.glassWall {
-                next.y = min(max(next.y, surface.innerMinY + spec.lengthIn * 0.25), surface.innerMaxY - spec.lengthIn * 0.25)
-                switch wall {
-                case .left, .right:
-                    next.z *= 0.97
-                    next.x = surface.glassX(wall)
-                case .front, .back:
-                    next.x *= 0.97
-                    next.z = surface.glassZ(wall)
-                }
-            } else {
-                next.x *= 0.97
-                next.z *= 0.97
-                let sample = surface.floorSample(x: next.x, z: next.z)
-                next.y = sample.point.y
-                next.normalX = sample.normal.x
-                next.normalY = sample.normal.y
-                next.normalZ = sample.normal.z
-                next.surface = sample.surface
-            }
-            remaining = ShrimpGeometry.worldParts(
-                spec: spec,
-                feet: next.feet,
-                normal: next.normal,
-                heading: next.heading
-            ).map { surface.penetration($0) }.max() ?? 0
-        }
-        return next
-    }
-
-    private static func spreadStarts(
-        count: Int,
-        surface: AquariumSurface,
-        spec: ShrimpBodySpec,
-        minSpacing: Double,
-        rng: inout SplitMix64
-    ) -> [SurfaceVec3] {
-        guard count > 0 else { return [] }
-        let golden = Double.pi * (3 - sqrt(5))
-        var points: [SurfaceVec3] = []
-        let margin = spec.lengthIn * 0.7
-        let maxX = surface.innerHalfLength - margin
-        let maxZ = surface.innerHalfWidth - margin
-        for index in 0..<count {
-            var placed = false
-            for attempt in 0..<80 {
-                let radius = 0.55 * sqrt(Double(index) + 0.35) + Double(attempt) * 0.12
-                let angle = Double(index) * golden + Double(attempt) * 0.37 + rng.signed(0.05)
-                var x = radius * cos(angle)
-                var z = radius * sin(angle) * 0.48
-                x = min(max(x, -maxX), maxX)
-                z = min(max(z, -maxZ), maxZ)
-                let candidate = surface.floorSample(x: x, z: z).point
-                let farEnough = points.allSatisfy { other in
-                    let dx = candidate.x - other.x
-                    let dz = candidate.z - other.z
-                    return (dx * dx + dz * dz).squareRoot() >= minSpacing
-                }
-                if farEnough {
-                    points.append(candidate)
-                    placed = true
-                    break
-                }
-            }
-            if !placed {
-                let x = min(max(Double((index % 6) - 3) * minSpacing, -maxX), maxX)
-                let z = min(max(Double((index / 6) % 4 - 1) * minSpacing, -maxZ), maxZ)
-                points.append(surface.floorSample(x: x, z: z).point)
-            }
-        }
-        return points
     }
 }

@@ -53,6 +53,19 @@ public struct Tank: Codable, Identifiable, Sendable {
         self.decor = try container.decode([DecorItem].self, forKey: .decor)
     }
 
+    public static func fiveGallon(
+        stock: [StockItem] = []
+    ) throws -> Tank {
+        try Tank(
+            name: "5 gal",
+            lengthIn: 16,
+            widthIn: 8,
+            heightIn: 10,
+            waterType: .freshwater,
+            stock: stock
+        )
+    }
+
     public static func twentyGallonHigh(
         stock: [StockItem] = [StockItem(speciesId: SpeciesCatalog.cherryShrimpID, count: ShrimpLookCatalog.defaultColonyCount)]
     ) throws -> Tank {
