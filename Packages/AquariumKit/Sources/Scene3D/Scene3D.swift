@@ -277,7 +277,7 @@ public enum Scene3D {
     }
 
     @MainActor
-    private static func material(hex: String, translucency: Double) -> PhysicallyBasedMaterial {
+    fileprivate static func material(hex: String, translucency: Double) -> PhysicallyBasedMaterial {
         let rgb = rgb(hex)
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: color(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1))
