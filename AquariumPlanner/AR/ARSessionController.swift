@@ -243,13 +243,7 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
 
     private func imageToViewTransform(for frame: ARFrame) -> ARAffineTransform? {
         guard viewSize.width > 0, viewSize.height > 0 else { return nil }
-        let transform: CGAffineTransform
-        if #available(iOS 27.0, *) {
-            let angle = session.viewRotationAngle ?? 90
-            transform = frame.displayTransform(viewRotationAngle: angle, viewportSize: viewSize)
-        } else {
-            transform = frame.displayTransform(for: .portrait, viewportSize: viewSize)
-        }
+        let transform = cameraDisplayTransform(for: frame)
         return ARAffineTransform(
             a: Double(transform.a),
             b: Double(transform.b),
@@ -258,6 +252,16 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
             tx: Double(transform.tx),
             ty: Double(transform.ty)
         )
+    }
+
+    private func cameraDisplayTransform(for frame: ARFrame) -> CGAffineTransform {
+        // TODO: delete once GitHub macOS runners ship Xcode 27
+        #if compiler(>=6.4)
+        let angle = session.viewRotationAngle ?? 90
+        return frame.displayTransform(viewRotationAngle: angle, viewportSize: viewSize)
+        #else
+        return frame.displayTransform(for: .portrait, viewportSize: viewSize)
+        #endif
     }
 
     func noteTrackingFrame() {
