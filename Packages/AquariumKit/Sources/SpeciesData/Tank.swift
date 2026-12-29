@@ -20,6 +20,21 @@ public struct Tank: Codable, Identifiable, Sendable {
         Set(stock.filter { $0.count > 0 }.map(\.speciesId)).count <= 1
     }
 
+    @discardableResult
+    public mutating func addStock(_ item: StockItem) -> Bool {
+        guard item.count > 0 else { return false }
+        let existing = Set(stock.filter { $0.count > 0 }.map(\.speciesId))
+        if let current = existing.first, current != item.speciesId {
+            return false
+        }
+        if let index = stock.firstIndex(where: { $0.speciesId == item.speciesId }) {
+            stock[index].count += item.count
+        } else {
+            stock.append(item)
+        }
+        return true
+    }
+
     public init(
         id: UUID = UUID(),
         name: String,

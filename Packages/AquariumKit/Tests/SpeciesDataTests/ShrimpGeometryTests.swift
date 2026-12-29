@@ -58,6 +58,9 @@ struct ShrimpGeometryTests {
         ])
         #expect(!mixed.hasSingleSpeciesStock)
         #expect(single.hasSingleSpeciesStock)
+        var tank = single
+        #expect(tank.addStock(StockItem(speciesId: "amano-shrimp", count: 1)) == false)
+        #expect(tank.stock.count == 1)
     }
 
     @Test func mossTopFacesPointUp() throws {

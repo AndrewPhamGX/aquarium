@@ -31,10 +31,14 @@ public enum Scene3D {
         }
 
         // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
-        precondition(tank.hasSingleSpeciesStock, "Scene3D accepts single-species shrimp stock only.")
         let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
+        let species = tank.stock.filter { $0.count > 0 }.map(\.speciesId)
+        if Set(species).count > 1 {
+            print("Scene3D draws only the first stocked species.")
+        }
+        let firstSpecies = species.first
         var looks: [Creature] = []
-        for item in tank.stock {
+        for item in tank.stock where item.speciesId == firstSpecies {
             guard item.count > 0, let creature = creaturesByID[item.speciesId] else {
                 continue
             }

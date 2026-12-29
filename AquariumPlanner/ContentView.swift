@@ -118,6 +118,7 @@ struct ContentView: View {
     }
 
     private func applyDebugColony(lookID: String, count: Int) {
-        tank.stock = [StockItem(speciesId: lookID, count: count)]
+        tank.stock = []
+        tank.addStock(StockItem(speciesId: lookID, count: count))
     }
 }

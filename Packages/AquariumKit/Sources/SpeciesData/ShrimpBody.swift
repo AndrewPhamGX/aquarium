@@ -239,7 +239,7 @@ public struct ShrimpBody: Equatable, Sendable {
                 for side: Double in [-1, 1] {
                     parts.append(ShrimpPart(
                         name: "pattern-\(patternIndex)-\(segment)-\(side < 0 ? "left" : "right")",
-                        center: SurfaceVec3(x: side * length * 0.10 * taper, y: y, z: z),
+                        center: SurfaceVec3(x: side * (length * 0.10 * taper - length * 0.02), y: y, z: z),
                         rotation: .identity,
                         primitive: .ellipsoid(SurfaceVec3(x: length * 0.02, y: length * 0.02, z: length * 0.04)),
                         role: .pattern,
