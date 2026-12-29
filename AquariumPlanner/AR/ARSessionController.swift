@@ -4,6 +4,7 @@ import Combine
 import Foundation
 import RealityKit
 import SpeciesData
+import SwiftUI
 
 @MainActor
 final class ARKitSessionDriver: ARSessionDriving {
@@ -30,11 +31,7 @@ final class ARKitSessionDriver: ARSessionDriving {
             sceneUnderstanding: [],
             camera: .back
         )
-        if let unavailable = await trackingSession.run(
-            configuration,
-            session: session,
-            arConfiguration: arConfiguration
-        ) {
+        if let unavailable = await trackingSession.run(configuration) {
             if unavailable.missingCameraAuthorization == true {
                 return .cameraDenied
             }
@@ -74,7 +71,11 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         coordinator = ARSessionCoordinator(driver: driver)
         super.init()
         session.delegate = self
+        #if targetEnvironment(simulator)
+        coordinator.isARSupported = false
+        #else
         coordinator.isARSupported = ARWorldTrackingConfiguration.isSupported
+        #endif
         coordinator.onChange = { [weak self] in
             self?.publishMachine()
         }

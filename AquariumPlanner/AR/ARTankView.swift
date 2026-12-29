@@ -104,7 +104,11 @@ struct ARTankView: View {
     private var unavailableText: String {
         switch controller.machine.state {
         case .unsupported:
+            #if targetEnvironment(simulator)
+            return "AR needs a real iPhone. Use the virtual view to inspect the tank."
+            #else
             return "This device does not support AR world tracking. Use the virtual view to inspect the tank."
+            #endif
         case .cameraDenied:
             return "Camera access is required to place the tank in AR. You can keep using the virtual view."
         default:
