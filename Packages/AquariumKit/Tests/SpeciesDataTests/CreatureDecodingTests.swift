@@ -97,10 +97,11 @@ struct CreatureDecodingTests {
         }
     }
 
-    @Test func bundledLooksAreLabeledPlaceholders() {
-        #expect(ShrimpLookCatalog.all.count == 5)
-        #expect(ShrimpLookCatalog.all.allSatisfy { $0.valuesArePlaceholders })
-        #expect(ShrimpLookCatalog.cherry.adultSizeIn == 1.25)
-        #expect(ShrimpLookCatalog.amano.appearance.lengthIn == 2)
+    @Test func bundledLooksAreLabeledPlaceholders() throws {
+        let catalog = try SpeciesCatalog.loadBundled()
+        #expect(catalog.creatures.count == 5)
+        #expect(catalog.creatures.allSatisfy { $0.valuesArePlaceholders })
+        #expect(catalog.creature(id: "cherry-shrimp")?.adultSizeIn == 1.25)
+        #expect(catalog.creature(id: "amano-shrimp")?.appearance.lengthIn == 2)
     }
 }

@@ -72,12 +72,7 @@ struct ContentView: View {
     }
 
     private var renderedCreatures: [Creature] {
-        #if DEBUG
-        if let look = ShrimpLookCatalog.creature(id: debugLookID) {
-            return [look]
-        }
-        #endif
-        return creatures
+        creatures
     }
 
     private var sceneIdentity: String {
@@ -96,7 +91,7 @@ struct ContentView: View {
             }
             #if DEBUG
             Picker("Look", selection: $debugLookID) {
-                ForEach(ShrimpLookCatalog.all) { creature in
+                ForEach(creatures) { creature in
                     Text(creature.commonName).tag(creature.id)
                 }
             }

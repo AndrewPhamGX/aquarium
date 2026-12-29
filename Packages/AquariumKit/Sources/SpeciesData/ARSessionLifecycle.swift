@@ -41,8 +41,9 @@ public final class ARSessionCoordinator {
         self.driver = driver
         let (stream, continuation) = AsyncStream.makeStream(of: Command.self)
         self.continuation = continuation
-        consumer = Task { @MainActor in
+        consumer = Task { @MainActor [weak self] in
             for await command in stream {
+                guard let self else { return }
                 if Task.isCancelled { return }
                 await self.handle(command)
                 self.finished += 1
@@ -81,6 +82,11 @@ public final class ARSessionCoordinator {
         if machine != previous {
             onChange?()
         }
+    }
+
+    deinit {
+        continuation?.finish()
+        consumer?.cancel()
     }
 
     public func waitUntilIdle() async {

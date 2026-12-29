@@ -25,38 +25,42 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-        root.addChild(makeMoss(thickness: glass))
+        let surface = AquariumSurface(tank: tank, moss: .starter)
+        if surface.moss != nil {
+            root.addChild(makeMoss(surface: surface))
+        }
 
         let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
         var colonyCount = 0
-        var look = ShrimpLookCatalog.cherry
+        var look = creatures.first ?? ShrimpLookCatalog.cherry
         for item in tank.stock {
-            guard item.count > 0, let creature = creaturesByID[item.speciesId] ?? ShrimpLookCatalog.creature(id: item.speciesId) else {
+            guard item.count > 0, let creature = creaturesByID[item.speciesId] else {
                 continue
             }
             look = creature
             colonyCount += item.count
         }
-        if colonyCount == 0 {
-            colonyCount = ShrimpLookCatalog.defaultColonyCount
-        }
 
+        let body = shrimpLook(look)
         let colony = ShrimpColony(
             count: colonyCount,
             tank: tank,
             lengthIn: look.adultSizeIn,
             locomotion: look.locomotion,
-            moss: .starter
+            moss: surface.moss,
+            seed: UInt64.random(in: UInt64.min...UInt64.max),
+            spec: .from(look: body, lengthIn: look.adultSizeIn)
         )
-        root.components.set(CrawlComponent(colony: colony, look: look))
-
-        let meshes = ShrimpMeshes(look: shrimpLook(look))
+        let meshes = ShrimpMeshes(look: body)
+        var shrimpEntities: [Entity] = []
         for index in colony.poses.indices {
             let shrimp = makeShrimp(look: look, meshes: meshes)
             shrimp.name = "\(shrimpName)-\(index)"
             apply(pose: colony.poses[index], to: shrimp)
             root.addChild(shrimp)
+            shrimpEntities.append(shrimp)
         }
+        root.components.set(CrawlComponent(colony: colony, look: look, shrimp: shrimpEntities))
         return root
     }
 
@@ -65,9 +69,8 @@ public enum Scene3D {
         guard var crawl = root.components[CrawlComponent.self] else { return }
         crawl.colony.step(deltaTime: deltaTime)
         root.components.set(crawl)
-        for (index, pose) in crawl.colony.poses.enumerated() {
-            guard let shrimp = root.findEntity(named: "\(shrimpName)-\(index)") else { continue }
-            apply(pose: pose, to: shrimp)
+        for (index, pose) in crawl.colony.poses.enumerated() where index < crawl.shrimp.count {
+            apply(pose: pose, to: crawl.shrimp[index])
         }
     }
 
@@ -78,26 +81,18 @@ public enum Scene3D {
             Float(TankLayout.meters(fromInches: pose.y)),
             Float(TankLayout.meters(fromInches: pose.z)),
         ]
-        let yaw = simd_quatf(angle: Float(pose.headingRadians), axis: [0, 1, 0])
-        switch pose.surface {
-        case .substrate, .moss:
-            shrimp.orientation = yaw
-        case .glassRight:
-            shrimp.orientation = simd_quatf(angle: .pi / 2, axis: [0, 0, 1]) * yaw
-        case .glassLeft:
-            shrimp.orientation = simd_quatf(angle: -.pi / 2, axis: [0, 0, 1]) * yaw
-        case .glassFront:
-            shrimp.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]) * yaw
-        case .glassBack:
-            shrimp.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0]) * yaw
-        }
+        shrimp.orientation = orientation(normal: pose.normal, heading: pose.heading)
 
         if let tail = shrimp.findEntity(named: "tail") {
             tail.orientation = simd_quatf(angle: Float(pose.tailCurl) * 0.9, axis: [1, 0, 0])
         }
+        let splay = Float(ShrimpMotion.standard.antennaSplayRadians)
         for side: Float in [-1, 1] {
             if let antenna = shrimp.findEntity(named: side < 0 ? "antenna-left" : "antenna-right") {
-                antenna.orientation = simd_quatf(angle: Float(pose.antennaTwitch) * 0.25, axis: [0, 1, 0])
+                let base = simd_quatf(angle: side * splay, axis: [0, 1, 0])
+                    * simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+                let twitch = simd_quatf(angle: Float(pose.antennaTwitch) * 0.18, axis: [0, 0, 1])
+                antenna.orientation = base * twitch
             }
         }
         for legIndex in 0..<6 {
@@ -112,17 +107,17 @@ public enum Scene3D {
         let shrimp = Entity()
         let bodyLook = shrimpLook(look)
         let length = Float(TankLayout.meters(fromInches: look.adultSizeIn))
-        let bodyMaterial = material(hex: bodyLook.baseColor, translucency: bodyLook.translucency)
-        let finMaterial = material(hex: bodyLook.resolvedFinColor, translucency: min(1, bodyLook.translucency + 0.08))
+        let bodyMaterial = meshes.bodyMaterial
+        let finMaterial = meshes.finMaterial
 
         let head = ModelEntity(mesh: meshes.sphere, materials: [bodyMaterial])
-        head.scale = [length * 0.28, length * 0.24, length * 0.34]
-        head.position = [0, length * 0.08, length * 0.28]
+        head.scale = [length * 0.28, length * 0.24, length * 0.28]
+        head.position = [0, length * 0.16, length * 0.28]
         shrimp.addChild(head)
 
         let rostrum = ModelEntity(mesh: meshes.sphere, materials: [bodyMaterial])
-        rostrum.scale = [length * 0.06, length * 0.05, length * 0.16]
-        rostrum.position = [0, length * 0.06, length * 0.48]
+        rostrum.scale = [length * 0.06, length * 0.05, length * 0.08]
+        rostrum.position = [0, length * 0.10, length * 0.46]
         shrimp.addChild(rostrum)
 
         for eyeSide: Float in [-1, 1] {
@@ -137,20 +132,20 @@ public enum Scene3D {
             let t = Float(segment) / Float(segments)
             let piece = ModelEntity(mesh: meshes.sphere, materials: [bodyMaterial])
             let taper = 1 - t * 0.45
-            piece.scale = [length * 0.22 * taper, length * 0.18 * taper, length * 0.16]
-            piece.position = [0, length * (0.10 + 0.04 * sin(t * .pi)), length * (0.12 - t * 0.55)]
+            piece.scale = [length * 0.20 * taper, length * 0.16 * taper, length * 0.14]
+            piece.position = [0, length * (0.12 + 0.04 * sin(t * .pi)), length * (0.16 - t * 0.52)]
             shrimp.addChild(piece)
-            addPattern(bodyLook, segment: segment, length: length, to: piece, meshes: meshes)
+            addPattern(bodyLook, segment: segment, length: length, piecePosition: piece.position, to: shrimp, meshes: meshes)
         }
 
         let tail = Entity()
         tail.name = "tail"
-        tail.position = [0, length * 0.06, -length * 0.48]
+        tail.position = [0, length * 0.10, -length * 0.46]
         for paddle in 0..<5 {
             let fan = ModelEntity(mesh: meshes.sphere, materials: [finMaterial])
             let spread = Float(paddle - 2) * Float(bodyLook.tailFan) * 0.18
-            fan.scale = [length * 0.05, length * 0.02, length * Float(bodyLook.tailFan) * 0.45]
-            fan.position = [spread * length, 0, -length * 0.08]
+            fan.scale = [length * 0.05, length * 0.02, length * Float(bodyLook.tailFan) * 0.16]
+            fan.position = [spread * length, 0, -length * 0.04]
             tail.addChild(fan)
         }
         shrimp.addChild(tail)
@@ -160,8 +155,9 @@ public enum Scene3D {
             antenna.name = side < 0 ? "antenna-left" : "antenna-right"
             let antennaLength = length * Float(bodyLook.antennaLength)
             antenna.scale = [length * 0.015 / 0.01, antennaLength / 0.02, length * 0.015 / 0.01]
-            antenna.position = [side * length * 0.04, length * 0.12, length * 0.42 + antennaLength * 0.35]
-            antenna.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+            antenna.position = [side * length * 0.04, length * 0.14, length * 0.42 + antennaLength * 0.35]
+            antenna.orientation = simd_quatf(angle: side * Float(ShrimpMotion.standard.antennaSplayRadians), axis: [0, 1, 0])
+                * simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
             shrimp.addChild(antenna)
         }
 
@@ -181,30 +177,34 @@ public enum Scene3D {
         _ look: ShrimpLook,
         segment: Int,
         length: Float,
-        to piece: ModelEntity,
+        piecePosition: SIMD3<Float>,
+        to shrimp: Entity,
         meshes: ShrimpMeshes
     ) {
         for pattern in look.patterns {
-            let mark = ModelEntity(
-                mesh: meshes.sphere,
-                materials: [material(hex: pattern.color, translucency: look.translucency)]
-            )
-            switch pattern.kind {
-            case .stripe:
-                mark.scale = [length * 0.04, length * 0.03, length * 0.14]
-                mark.position = [length * 0.1, length * 0.02, 0]
-            case .spots:
-                mark.scale = SIMD3(repeating: length * 0.05)
-                mark.position = [length * 0.08, 0, length * 0.02]
-            case .band:
-                mark.scale = [length * 0.24, length * 0.16, length * 0.05]
-                mark.position = [0, 0, 0]
-            case .solid:
-                continue
-            }
             if pattern.region == .front, segment > 1 { continue }
             if pattern.region == .rear, segment < 3 { continue }
-            piece.addChild(mark)
+            if pattern.kind == .solid { continue }
+            for side: Float in [-1, 1] {
+                let mark = ModelEntity(
+                    mesh: meshes.sphere,
+                    materials: [meshes.patternMaterial(hex: pattern.color, translucency: look.translucency)]
+                )
+                switch pattern.kind {
+                case .stripe:
+                    mark.scale = [length * 0.03, length * 0.025, length * 0.10]
+                    mark.position = piecePosition + [side * length * 0.10, length * 0.02, 0]
+                case .spots:
+                    mark.scale = SIMD3(repeating: length * 0.04)
+                    mark.position = piecePosition + [side * length * 0.09, 0, length * 0.02]
+                case .band:
+                    mark.scale = [length * 0.04, length * 0.12, length * 0.04]
+                    mark.position = piecePosition + [side * length * 0.10, 0, 0]
+                case .solid:
+                    continue
+                }
+                shrimp.addChild(mark)
+            }
         }
     }
 
@@ -266,20 +266,72 @@ public enum Scene3D {
     }
 
     @MainActor
-    private static func makeMoss(thickness: Float) -> Entity {
-        let moss = MossClump.starter
+    private static func makeMoss(surface: AquariumSurface) -> Entity {
+        let moss = surface.moss ?? .starter
         let entity = ModelEntity(
-            mesh: .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius))),
+            mesh: mossMesh(surface: surface, moss: moss),
             materials: [mossMaterial()]
         )
         entity.name = "moss"
-        entity.scale = [1, Float(moss.height / moss.radius) * 0.45, 1]
-        entity.position = [
-            Float(TankLayout.meters(fromInches: moss.x)),
-            thickness * 3 + Float(TankLayout.meters(fromInches: moss.height)) * 0.25,
-            Float(TankLayout.meters(fromInches: moss.z)),
-        ]
         return entity
+    }
+
+    private static func mossMesh(surface: AquariumSurface, moss: MossClump) -> MeshResource {
+        var positions: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        let rings = 10
+        let segments = 20
+        let top = surface.floorHeight(x: moss.x, z: moss.z)
+        positions.append([
+            Float(TankLayout.meters(fromInches: moss.x)),
+            Float(TankLayout.meters(fromInches: top)),
+            Float(TankLayout.meters(fromInches: moss.z)),
+        ])
+        for ring in 1...rings {
+            let u = Double(ring) / Double(rings)
+            for segment in 0..<segments {
+                let angle = Double(segment) / Double(segments) * .pi * 2
+                let x = moss.x + cos(angle) * moss.radius * u
+                let z = moss.z + sin(angle) * moss.radius * u
+                positions.append([
+                    Float(TankLayout.meters(fromInches: x)),
+                    Float(TankLayout.meters(fromInches: surface.floorHeight(x: x, z: z))),
+                    Float(TankLayout.meters(fromInches: z)),
+                ])
+            }
+        }
+        for segment in 0..<segments {
+            let next = (segment + 1) % segments
+            indices.append(contentsOf: [0, UInt32(1 + segment), UInt32(1 + next)])
+        }
+        for ring in 1..<rings {
+            for segment in 0..<segments {
+                let next = (segment + 1) % segments
+                let a = UInt32(1 + (ring - 1) * segments + segment)
+                let b = UInt32(1 + (ring - 1) * segments + next)
+                let c = UInt32(1 + ring * segments + segment)
+                let d = UInt32(1 + ring * segments + next)
+                indices.append(contentsOf: [a, c, b, b, c, d])
+            }
+        }
+        var descriptor = MeshDescriptor(name: "moss-dome")
+        descriptor.positions = MeshBuffers.Positions(positions)
+        descriptor.primitives = .triangles(indices)
+        return (try? MeshResource.generate(from: [descriptor]))
+            ?? .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius)))
+    }
+
+    private static func orientation(normal: SurfaceVec3, heading: SurfaceVec3) -> simd_quatf {
+        let up = simd_normalize(SIMD3<Float>(Float(normal.x), Float(normal.y), Float(normal.z)))
+        var forward = SIMD3<Float>(Float(heading.x), Float(heading.y), Float(heading.z))
+        forward -= up * simd_dot(forward, up)
+        if simd_length(forward) < 0.0001 {
+            forward = SIMD3<Float>(0, 0, 1)
+        }
+        forward = simd_normalize(forward)
+        let right = simd_normalize(simd_cross(up, forward))
+        let matrix = simd_float3x3(columns: (right, up, forward))
+        return simd_quatf(matrix)
     }
 
     @MainActor
@@ -319,8 +371,12 @@ public enum Scene3D {
         material.baseColor = .init(tint: color(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1))
         material.roughness = .init(floatLiteral: 0.85)
         material.metallic = .init(floatLiteral: 0)
-        let opacity = Float(max(0.05, 1 - translucency))
-        material.blending = .transparent(opacity: .init(floatLiteral: opacity))
+        if translucency <= 0 {
+            material.blending = .opaque
+        } else {
+            let opacity = Float(max(0.05, 1 - translucency))
+            material.blending = .transparent(opacity: .init(floatLiteral: opacity))
+        }
         return material
     }
 
@@ -345,6 +401,8 @@ private struct ShrimpMeshes {
     let sphere: MeshResource
     let cylinder: MeshResource
     let eyeMaterial: PhysicallyBasedMaterial
+    let bodyMaterial: PhysicallyBasedMaterial
+    let finMaterial: PhysicallyBasedMaterial
 
     init(look: ShrimpLook) {
         sphere = .generateSphere(radius: 0.5)
@@ -354,11 +412,17 @@ private struct ShrimpMeshes {
         eye.roughness = .init(floatLiteral: 0.4)
         eye.metallic = .init(floatLiteral: 0)
         eyeMaterial = eye
-        _ = look
+        bodyMaterial = Scene3D.material(hex: look.baseColor, translucency: look.translucency)
+        finMaterial = Scene3D.material(hex: look.resolvedFinColor, translucency: min(1, look.translucency + 0.08))
+    }
+
+    func patternMaterial(hex: String, translucency: Double) -> PhysicallyBasedMaterial {
+        Scene3D.material(hex: hex, translucency: translucency)
     }
 }
 
 struct CrawlComponent: Component {
     var colony: ShrimpColony
     var look: Creature
+    var shrimp: [Entity]
 }
