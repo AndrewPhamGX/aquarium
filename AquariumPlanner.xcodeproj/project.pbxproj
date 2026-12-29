@@ -1,0 +1,459 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01FF16C81BB63E2FE72C4DE5 /* CreditsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B28102BAB275F48D6156D4B5 /* CreditsView.swift */; };
+		05726DBAD72E6F3D6E055729 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 413AF1079DE462C7B838BF85 /* ContentView.swift */; };
+		1224B35B3EA290022DDE5733 /* RealityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */; };
+		1D1B3DA8D43731991CEA80F5 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00CAD883AC254AF48506B8BB /* Preview Assets.xcassets */; };
+		3FFF2F9DF0799E1D2DB9E59E /* SpeciesData in Frameworks */ = {isa = PBXBuildFile; productRef = 2D557D1BB7A0F96D6E10B63A /* SpeciesData */; };
+		4F368E611F16F45477BE51B0 /* ARSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */; };
+		89562B177AECDFF75645583D /* ARKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10C35F1461C023AD8986E00 /* ARKit.framework */; };
+		8E9EC28B2F50F23330F5906B /* AquariumPlannerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77969FBA14A2D8B13EC67641 /* AquariumPlannerApp.swift */; };
+		91A4BF99D48D484682FA8CC4 /* Scene3D in Frameworks */ = {isa = PBXBuildFile; productRef = 9936CF5E7CF2B965E0D9BF2C /* Scene3D */; };
+		A26EC3D5643E35D35CFA3060 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3384FF2ABC0723005E7001E4 /* Assets.xcassets */; };
+		B7E282E6BA3656A28046DC20 /* ARTankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B2F290E286A18139CFC2ED8 /* ARTankView.swift */; };
+		C6F961BEDA10D72C5A45319F /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E77CAF4214DB289D61E60A7D /* AVFoundation.framework */; };
+		F1D9C633C0A256A8256CA3D2 /* VirtualTankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC32A2E0138928BD340F730 /* VirtualTankView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		00CAD883AC254AF48506B8BB /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		0BEF1B26A1305CCFC216A35F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = RealityKit.framework; path = System/Library/Frameworks/RealityKit.framework; sourceTree = SDKROOT; };
+		3384FF2ABC0723005E7001E4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		413AF1079DE462C7B838BF85 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		4B2F290E286A18139CFC2ED8 /* ARTankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARTankView.swift; sourceTree = "<group>"; };
+		52A18457F9B9AD50015324B9 /* AquariumKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AquariumKit; path = Packages/AquariumKit; sourceTree = SOURCE_ROOT; };
+		6AC32A2E0138928BD340F730 /* VirtualTankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualTankView.swift; sourceTree = "<group>"; };
+		77969FBA14A2D8B13EC67641 /* AquariumPlannerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumPlannerApp.swift; sourceTree = "<group>"; };
+		A7A9BBCD4A97E4FCFCBC781E /* AquariumPlanner.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AquariumPlanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B28102BAB275F48D6156D4B5 /* CreditsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreditsView.swift; sourceTree = "<group>"; };
+		E77CAF4214DB289D61E60A7D /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		F10C35F1461C023AD8986E00 /* ARKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ARKit.framework; path = System/Library/Frameworks/ARKit.framework; sourceTree = SDKROOT; };
+		F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARSessionController.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D42C0110A9D46A5C8BA3C974 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3FFF2F9DF0799E1D2DB9E59E /* SpeciesData in Frameworks */,
+				91A4BF99D48D484682FA8CC4 /* Scene3D in Frameworks */,
+				89562B177AECDFF75645583D /* ARKit.framework in Frameworks */,
+				1224B35B3EA290022DDE5733 /* RealityKit.framework in Frameworks */,
+				C6F961BEDA10D72C5A45319F /* AVFoundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		10381178499C7C7BF9165A4E = {
+			isa = PBXGroup;
+			children = (
+				9E5548BFF60A1CED4AA0771E /* AquariumPlanner */,
+				8C615FCFF4F6E87A683975AC /* Packages */,
+				F0D7F1B2486EC7D0AAA69BA2 /* Frameworks */,
+				F8FE3C4618D244EE9C7B221B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		18362D3557519405F346F2E9 /* TankBuilder */ = {
+			isa = PBXGroup;
+			children = (
+				6AC32A2E0138928BD340F730 /* VirtualTankView.swift */,
+			);
+			path = TankBuilder;
+			sourceTree = "<group>";
+		};
+		2E53F78BA4CE022AF86D0315 /* Credits */ = {
+			isa = PBXGroup;
+			children = (
+				B28102BAB275F48D6156D4B5 /* CreditsView.swift */,
+			);
+			path = Credits;
+			sourceTree = "<group>";
+		};
+		8C615FCFF4F6E87A683975AC /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				52A18457F9B9AD50015324B9 /* AquariumKit */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		9E5548BFF60A1CED4AA0771E /* AquariumPlanner */ = {
+			isa = PBXGroup;
+			children = (
+				77969FBA14A2D8B13EC67641 /* AquariumPlannerApp.swift */,
+				3384FF2ABC0723005E7001E4 /* Assets.xcassets */,
+				413AF1079DE462C7B838BF85 /* ContentView.swift */,
+				0BEF1B26A1305CCFC216A35F /* Info.plist */,
+				E89CCF55DEACF70B22160682 /* AR */,
+				2E53F78BA4CE022AF86D0315 /* Credits */,
+				EE6D98FA186011446D680ACF /* Preview Content */,
+				18362D3557519405F346F2E9 /* TankBuilder */,
+			);
+			path = AquariumPlanner;
+			sourceTree = "<group>";
+		};
+		E89CCF55DEACF70B22160682 /* AR */ = {
+			isa = PBXGroup;
+			children = (
+				F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */,
+				4B2F290E286A18139CFC2ED8 /* ARTankView.swift */,
+			);
+			path = AR;
+			sourceTree = "<group>";
+		};
+		EE6D98FA186011446D680ACF /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				00CAD883AC254AF48506B8BB /* Preview Assets.xcassets */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		F0D7F1B2486EC7D0AAA69BA2 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				F10C35F1461C023AD8986E00 /* ARKit.framework */,
+				E77CAF4214DB289D61E60A7D /* AVFoundation.framework */,
+				2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		F8FE3C4618D244EE9C7B221B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A7A9BBCD4A97E4FCFCBC781E /* AquariumPlanner.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		97F3695FEC673E5D993BCECD /* AquariumPlanner */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 97A3C79012129213B68C956D /* Build configuration list for PBXNativeTarget "AquariumPlanner" */;
+			buildPhases = (
+				532C78D3AD390F1120FB51A3 /* Sources */,
+				8D5F2FED2340E5327CAAAE81 /* Resources */,
+				D42C0110A9D46A5C8BA3C974 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AquariumPlanner;
+			packageProductDependencies = (
+				2D557D1BB7A0F96D6E10B63A /* SpeciesData */,
+				9936CF5E7CF2B965E0D9BF2C /* Scene3D */,
+			);
+			productName = AquariumPlanner;
+			productReference = A7A9BBCD4A97E4FCFCBC781E /* AquariumPlanner.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A4719CC6F825B1E008619E03 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					97F3695FEC673E5D993BCECD = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 71D899E8BE1235402DC4335D /* Build configuration list for PBXProject "AquariumPlanner" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 10381178499C7C7BF9165A4E;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D65AF3EFDBB23E14C49ABE07 /* XCLocalSwiftPackageReference "Packages/AquariumKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F8FE3C4618D244EE9C7B221B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				97F3695FEC673E5D993BCECD /* AquariumPlanner */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8D5F2FED2340E5327CAAAE81 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A26EC3D5643E35D35CFA3060 /* Assets.xcassets in Resources */,
+				1D1B3DA8D43731991CEA80F5 /* Preview Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		532C78D3AD390F1120FB51A3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F368E611F16F45477BE51B0 /* ARSessionController.swift in Sources */,
+				B7E282E6BA3656A28046DC20 /* ARTankView.swift in Sources */,
+				8E9EC28B2F50F23330F5906B /* AquariumPlannerApp.swift in Sources */,
+				05726DBAD72E6F3D6E055729 /* ContentView.swift in Sources */,
+				01FF16C81BB63E2FE72C4DE5 /* CreditsView.swift in Sources */,
+				F1D9C633C0A256A8256CA3D2 /* VirtualTankView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		204B7ABA0FCBCCF6235085F4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		8845471BE895C3AC7539C9DE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AquariumPlanner/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Aquarium Planner";
+				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Aquarium Planner uses the camera to place a real-size tank on a table in AR.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.andrewphamgx.AquariumPlanner;
+				PRODUCT_NAME = AquariumPlanner;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		94FE4E1435BD767DC88CE87C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		AF3D5060A36F699A6F24F352 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AquariumPlanner/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Aquarium Planner";
+				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Aquarium Planner uses the camera to place a real-size tank on a table in AR.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.andrewphamgx.AquariumPlanner;
+				PRODUCT_NAME = AquariumPlanner;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		71D899E8BE1235402DC4335D /* Build configuration list for PBXProject "AquariumPlanner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				204B7ABA0FCBCCF6235085F4 /* Debug */,
+				94FE4E1435BD767DC88CE87C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		97A3C79012129213B68C956D /* Build configuration list for PBXNativeTarget "AquariumPlanner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8845471BE895C3AC7539C9DE /* Debug */,
+				AF3D5060A36F699A6F24F352 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D65AF3EFDBB23E14C49ABE07 /* XCLocalSwiftPackageReference "Packages/AquariumKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AquariumKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2D557D1BB7A0F96D6E10B63A /* SpeciesData */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D65AF3EFDBB23E14C49ABE07 /* XCLocalSwiftPackageReference "Packages/AquariumKit" */;
+			productName = SpeciesData;
+		};
+		9936CF5E7CF2B965E0D9BF2C /* Scene3D */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D65AF3EFDBB23E14C49ABE07 /* XCLocalSwiftPackageReference "Packages/AquariumKit" */;
+			productName = Scene3D;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A4719CC6F825B1E008619E03 /* Project object */;
+}
