@@ -4,7 +4,6 @@ import Combine
 import Foundation
 import RealityKit
 import SpeciesData
-import SwiftUI
 
 @MainActor
 final class ARKitSessionDriver: ARSessionDriving {
@@ -111,9 +110,9 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
-    func handleTap(at point: CGPoint, in content: RealityViewCameraContent) {
+    func handleTap(at point: CGPoint) {
         guard machine.canPlace else { return }
-        guard let hit = raycast(from: point, in: content) else { return }
+        guard let hit = raycast(from: point) else { return }
         placementTransform = hit
         coordinator.applyPlacementEvent(.tapPlace)
         footprintTransform = nil
@@ -136,13 +135,13 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         yawRadians += radians
     }
 
-    func updateFootprint(in content: RealityViewCameraContent, viewSize: CGSize) {
+    func updateFootprint(viewSize: CGSize) {
         guard machine.showsFootprint else {
             footprintTransform = nil
             return
         }
         let center = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
-        footprintTransform = raycast(from: center, in: content)
+        footprintTransform = raycast(from: center)
         if footprintTransform != nil {
             coordinator.applyPlacementEvent(.planeDetected)
         }
@@ -205,11 +204,15 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
-    private func raycast(from point: CGPoint, in content: RealityViewCameraContent) -> simd_float4x4? {
-        guard let ray = content.ray(through: point, in: .local, to: .scene) else { return nil }
-        let query = ARRaycastQuery(
-            origin: ray.origin,
-            direction: ray.direction,
+    private func raycast(from point: CGPoint) -> simd_float4x4? {
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
+        guard let frame = session.currentFrame else { return nil }
+        let normalized = CGPoint(
+            x: point.x / viewSize.width,
+            y: point.y / viewSize.height
+        )
+        let query = frame.raycastQuery(
+            from: normalized,
             allowing: .existingPlaneGeometry,
             alignment: .horizontal
         )
