@@ -46,6 +46,14 @@ private struct ShrimpMind: Sendable {
     var flickHeading: Double
     var flickOrigin: SurfaceVec3
     var flickLandQ: ShrimpQuat
+    var idleRun: Double
+    var mossDwell: Double
+    var escapeHeading: Double
+    var escapeOrigin: SurfaceVec3
+    var escaping: Bool
+    var pitch: Double
+    var stillFeet: SurfaceVec3
+    var stillAge: Double
 }
 
 public struct ShrimpColony: Sendable {
@@ -112,7 +120,15 @@ public struct ShrimpColony: Sendable {
                 flickDistance: 0,
                 flickHeading: heading,
                 flickOrigin: starts[index],
-                flickLandQ: .identity
+                flickLandQ: .identity,
+                idleRun: 0,
+                mossDwell: 0,
+                escapeHeading: heading,
+                escapeOrigin: starts[index],
+                escaping: false,
+                pitch: 0,
+                stillFeet: starts[index],
+                stillAge: 0
             )
             let phase: CrawlPhase = locomotion == .crawl ? .idlePicking : .paused
             var pose = floorPose(
@@ -256,6 +272,7 @@ public struct ShrimpColony: Sendable {
         let surface = surfaceModel()
         switch pose.phase {
         case .idlePicking, .settling, .paused:
+            minds[index].idleRun += dt
             let previous = pose
             pose = grounded(pose, index: index, surface: surface, phase: pose.phase)
             let blended = Self.blendOrientation(from: previous, toward: pose, maxDegrees: 8)
@@ -269,8 +286,8 @@ public struct ShrimpColony: Sendable {
             let previous = pose
             pose = walk(pose, index: index, dt: dt, surface: surface)
             pose = Self.blendOrientation(from: previous, toward: pose, maxDegrees: 8)
-            if minds[index].phaseAge >= minds[index].phaseLimit
-                || pose.feet.distance(to: previous.feet) < 1e-6 && minds[index].phaseAge > 1.0 {
+            minds[index].idleRun = 0
+            if minds[index].phaseAge >= minds[index].phaseLimit {
                 begin(.idlePicking, index: index, pose: &pose)
             }
         case .flicking:
@@ -318,6 +335,39 @@ public struct ShrimpColony: Sendable {
                 pose.headingRadians = minds[index].heading
             }
         }
+        if pose.feet.distance(to: minds[index].stillFeet) >= 0.05 {
+            minds[index].stillFeet = pose.feet
+            minds[index].stillAge = 0
+        } else {
+            minds[index].stillAge += dt
+        }
+        let nearMoss = moss.map { $0.radialDistance(x: pose.x, z: pose.z) <= $0.radius + lengthIn } ?? false
+        let nearWall = surface.nearestWall(x: pose.x, z: pose.z).distance <= lengthIn
+        let creepAfter = (nearMoss || nearWall) ? 20.0 : 45.0
+        if minds[index].stillAge >= creepAfter, pose.phase == .idlePicking || pose.phase == .settling {
+            let step = min(0.02, max(motion.walkSpeedBodyLengths * lengthIn * dt, 0.01))
+            for heading in [minds[index].heading + .pi, minds[index].heading + .pi / 2, minds[index].heading - .pi / 2, minds[index].heading] {
+                let feet = SurfaceVec3(
+                    x: pose.x + sin(heading) * step,
+                    y: pose.y,
+                    z: pose.z + cos(heading) * step
+                )
+                var crept = floorPose(
+                    feet: feet,
+                    heading: minds[index].heading,
+                    surface: surface,
+                    phase: pose.phase,
+                    body: body(mind: minds[index], tailCurl: 0),
+                    antennaAngle: pose.antennaAngle,
+                    tailCurl: 0
+                )
+                crept = Self.pose(crept, orientation: pose.orientation)
+                if body(for: crept).clearsSurface(surface, feet: crept.feet, orientation: crept.orientation) {
+                    pose = crept
+                    break
+                }
+            }
+        }
         poses[index] = pose
     }
 
@@ -335,7 +385,7 @@ public struct ShrimpColony: Sendable {
             return
         }
         let roll = minds[index].rng.unit()
-        if roll < motion.idleWeight {
+        if minds[index].idleRun < 60, roll < motion.idleWeight {
             begin(.idlePicking, index: index, pose: &pose)
         } else {
             begin(.walking, index: index, pose: &pose)
@@ -444,53 +494,93 @@ public struct ShrimpColony: Sendable {
             tailCurl: 0
         )
         if body.clearsSurface(surface, feet: candidate.feet, orientation: candidate.orientation) {
+            minds[index].escaping = false
+            noteMoss(index: index, pose: candidate, dt: dt)
             return candidate
         }
-        if let moss = surface.moss {
+        if let moss = surface.moss, walkingOntoMoss(pose: pose, moss: moss) {
+            let step = speed * dt
             let distance = hypot(pose.x - moss.x, pose.z - moss.z)
-            if distance < moss.radius + lengthIn {
-                let stepIn = min(0.03, max(0, distance - moss.radius * 0.4))
-                let onto = SurfaceVec3(
-                    x: pose.x + (moss.x - pose.x) / max(distance, 1e-6) * stepIn,
-                    y: pose.y,
-                    z: pose.z + (moss.z - pose.z) / max(distance, 1e-6) * stepIn
-                )
-                let climbed = floorPose(
-                    feet: onto,
-                    heading: minds[index].heading,
-                    surface: surface,
-                    phase: .walking,
-                    body: body,
-                    antennaAngle: pose.antennaAngle,
-                    tailCurl: 0
-                )
-                if hypot(climbed.x - pose.x, climbed.z - pose.z) <= 0.1,
-                   body.clearsSurface(surface, feet: climbed.feet, orientation: climbed.orientation) {
-                    return climbed
-                }
+            let onto = SurfaceVec3(
+                x: pose.x + (moss.x - pose.x) / max(distance, 1e-6) * step,
+                y: pose.y,
+                z: pose.z + (moss.z - pose.z) / max(distance, 1e-6) * step
+            )
+            let climbed = floorPose(
+                feet: onto,
+                heading: minds[index].heading,
+                surface: surface,
+                phase: .walking,
+                body: body,
+                antennaAngle: pose.antennaAngle,
+                tailCurl: 0
+            )
+            if climbed.feet.distance(to: pose.feet) <= 0.1,
+               body.clearsSurface(surface, feet: climbed.feet, orientation: climbed.orientation) {
+                noteMoss(index: index, pose: climbed, dt: dt)
+                return climbed
             }
         }
-        let awayHeading: Double
-        if let moss = surface.moss {
-            awayHeading = atan2(pose.x - moss.x, pose.z - moss.z)
+        if minds[index].escaping, pose.feet.distance(to: minds[index].escapeOrigin) < 0.05 {
+            minds[index].heading = Self.turn(
+                minds[index].heading,
+                toward: minds[index].escapeHeading,
+                maxStep: 8 * .pi / 180
+            )
+        }
+        let headings = [
+            minds[index].heading + .pi,
+            minds[index].heading + .pi / 2,
+            minds[index].heading - .pi / 2,
+        ]
+        for heading in headings {
+            let turned = Self.turn(minds[index].heading, toward: heading, maxStep: 8 * .pi / 180)
+            let feet = SurfaceVec3(
+                x: pose.x + sin(turned) * speed * dt,
+                y: pose.y,
+                z: pose.z + cos(turned) * speed * dt
+            )
+            let escaped = floorPose(
+                feet: feet,
+                heading: turned,
+                surface: surface,
+                phase: .walking,
+                body: body,
+                antennaAngle: pose.antennaAngle,
+                tailCurl: 0
+            )
+            if body.clearsSurface(surface, feet: escaped.feet, orientation: escaped.orientation) {
+                minds[index].heading = turned
+                minds[index].escaping = true
+                minds[index].escapeHeading = heading
+                minds[index].escapeOrigin = pose.feet
+                noteMoss(index: index, pose: escaped, dt: dt)
+                return escaped
+            }
+        }
+        return pose
+    }
+
+    private func walkingOntoMoss(pose: ShrimpPose, moss: MossClump) -> Bool {
+        let distance = hypot(pose.x - moss.x, pose.z - moss.z)
+        guard distance > moss.radius * 0.85, distance < moss.radius + lengthIn else { return false }
+        let toward = atan2(moss.x - pose.x, moss.z - pose.z)
+        var delta = toward - pose.headingRadians
+        while delta > .pi { delta -= .pi * 2 }
+        while delta < -.pi { delta += .pi * 2 }
+        return abs(delta) < .pi / 2
+    }
+
+    private mutating func noteMoss(index: Int, pose: ShrimpPose, dt: Double) {
+        if pose.surface == .moss {
+            minds[index].mossDwell += dt
+            if minds[index].mossDwell >= 24, let moss {
+                minds[index].heading = atan2(pose.x - moss.x, pose.z - moss.z)
+                minds[index].mossDwell = 0
+            }
         } else {
-            awayHeading = minds[index].heading + .pi / 2
+            minds[index].mossDwell = 0
         }
-        let turned = Self.turn(minds[index].heading, toward: awayHeading, maxStep: 8 * .pi / 180)
-        let turnedPose = floorPose(
-            feet: pose.feet,
-            heading: turned,
-            surface: surface,
-            phase: .walking,
-            body: body,
-            antennaAngle: pose.antennaAngle,
-            tailCurl: 0
-        )
-        guard body.clearsSurface(surface, feet: turnedPose.feet, orientation: turnedPose.orientation) else {
-            return pose
-        }
-        minds[index].heading = turned
-        return turnedPose
     }
 
     private func grounded(_ pose: ShrimpPose, index: Int, surface: AquariumSurface, phase: CrawlPhase) -> ShrimpPose {
@@ -746,6 +836,9 @@ public struct ShrimpColony: Sendable {
             for sign in [-1.0, 1.0] {
                 let tilted = ShrimpQuat.axisAngle(axis: axis, angle: sign * pitch) * base
                 let deficit = body.floorDeficit(surface: surface, feet: feet, orientation: tilted)
+                if deficit <= 1e-6 {
+                    return tilted
+                }
                 if deficit < bestDeficit {
                     bestDeficit = deficit
                     best = tilted
