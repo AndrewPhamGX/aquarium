@@ -51,7 +51,7 @@ struct ARTankView: View {
         RealityView { content in
             content.camera = .spatialTracking
             worldRoot.name = "ar-world-root"
-            if worldRoot.parent == nil {
+            if !content.entities.contains(worldRoot) {
                 content.add(worldRoot)
             }
 
