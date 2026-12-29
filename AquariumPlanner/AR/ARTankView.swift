@@ -7,10 +7,10 @@ import UIKit
 struct ARTankView: View {
     let tank: Tank
     let species: [Species]
+    @ObservedObject var controller: ARSessionController
     var onBackToVirtual: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var controller = ARSessionController()
     @State private var updateSubscription: EventSubscription?
     @State private var worldRoot = Entity()
     @State private var footprint: Entity?
@@ -71,7 +71,6 @@ struct ARTankView: View {
                     controller.handleTap(at: tap, in: content)
                     controller.pendingTap = nil
                 }
-                controller.syncPublishedState()
                 syncEntities()
             }
         }

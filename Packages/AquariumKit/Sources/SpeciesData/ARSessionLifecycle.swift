@@ -13,13 +13,13 @@ public enum ARSessionActual: Equatable, Sendable {
 public enum ARSessionRunOutcome: Equatable, Sendable {
     case running
     case cameraDenied
-    case unsupported
 }
 
 @MainActor
 public protocol ARSessionDriving: AnyObject {
     func run() async -> ARSessionRunOutcome
-    func pause() async
+    func pauseNow()
+    func finishPause() async
 }
 
 @MainActor
@@ -28,10 +28,10 @@ public final class ARSessionCoordinator {
     public private(set) var actual: ARSessionActual = .stopped
     public private(set) var generation = 0
     public private(set) var machine = ARPlacementMachine()
-    public private(set) var hasPlacement = false
+    public var isARSupported = true
+    public var onChange: (() -> Void)?
 
     private let driver: any ARSessionDriving
-    public var isARSupported = true
     private var continuation: AsyncStream<Command>.Continuation?
     private var consumer: Task<Void, Never>?
     private var issued = 0
@@ -41,19 +41,13 @@ public final class ARSessionCoordinator {
         self.driver = driver
         let (stream, continuation) = AsyncStream.makeStream(of: Command.self)
         self.continuation = continuation
-        consumer = Task { @MainActor [weak self] in
+        consumer = Task { @MainActor in
             for await command in stream {
-                guard let self else { return }
                 if Task.isCancelled { return }
                 await self.handle(command)
                 self.finished += 1
             }
         }
-    }
-
-    deinit {
-        continuation?.finish()
-        consumer?.cancel()
     }
 
     public func requestStart() {
@@ -68,25 +62,23 @@ public final class ARSessionCoordinator {
     public func requestStop() {
         generation += 1
         desired = .stopped
+        driver.pauseNow()
         enqueue(.stop(generation))
     }
 
     public func requestCameraDenied() {
         generation += 1
         desired = .stopped
+        driver.pauseNow()
         enqueue(.deny(generation))
     }
 
-    public func notePlacement() {
-        hasPlacement = true
-    }
-
-    public func clearPlacement() {
-        hasPlacement = false
-    }
-
     public func applyPlacementEvent(_ event: ARPlacementEvent) {
+        let previous = machine
         machine.send(event)
+        if machine != previous {
+            onChange?()
+        }
     }
 
     public func waitUntilIdle() async {
@@ -116,8 +108,8 @@ public final class ARSessionCoordinator {
 
         actual = .starting
         machine = ARPlacementMachine()
-        hasPlacement = false
         machine.send(.start(arSupported: isARSupported))
+        publish()
         guard isARSupported else {
             actual = .stopped
             desired = .stopped
@@ -129,53 +121,36 @@ public final class ARSessionCoordinator {
 
         switch outcome {
         case .running:
-            guard finishStart(commandGeneration) else { return }
+            actual = .running
             machine.send(.cameraAuthorization(granted: true))
+            publish()
         case .cameraDenied:
-            guard failStart(commandGeneration) else { return }
             await denyCamera(commandGeneration)
-        case .unsupported:
-            guard failStart(commandGeneration) else { return }
-            machine.send(.start(arSupported: false))
-            actual = .stopped
-            desired = .stopped
         }
     }
 
     private func performStop(_ commandGeneration: Int) async {
-        await driver.pause()
+        await driver.finishPause()
         guard commandGeneration == generation, desired == .stopped else { return }
-        hasPlacement = false
         machine = ARPlacementMachine()
         actual = .stopped
-    }
-
-    @discardableResult
-    public func finishStart(_ commandGeneration: Int) -> Bool {
-        guard commandGeneration == generation, desired == .running else { return false }
-        actual = .running
-        return true
-    }
-
-    @discardableResult
-    public func failStart(_ commandGeneration: Int) -> Bool {
-        guard commandGeneration == generation else { return false }
-        actual = .stopped
-        return true
+        publish()
     }
 
     private func denyCamera(_ commandGeneration: Int) async {
-        await driver.pause()
+        driver.pauseNow()
+        await driver.finishPause()
         guard commandGeneration == generation else { return }
-        hasPlacement = false
-        if machine.state == .searchingForSurface || machine.state == .placed || machine.state == .surfaceFound || machine.state == .trackingInterrupted {
-            machine.send(.cameraAuthorization(granted: false))
-        } else if machine.state != .cameraDenied {
-            machine.send(.start(arSupported: true))
-            machine.send(.cameraAuthorization(granted: false))
-        }
+        machine = ARPlacementMachine()
+        machine.send(.start(arSupported: true))
+        machine.send(.cameraAuthorization(granted: false))
         actual = .cameraDenied
         desired = .stopped
+        publish()
+    }
+
+    private func publish() {
+        onChange?()
     }
 
     private enum Command: Sendable {

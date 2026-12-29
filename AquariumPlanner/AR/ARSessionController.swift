@@ -47,8 +47,11 @@ final class ARKitSessionDriver: ARSessionDriving {
         return .running
     }
 
-    func pause() async {
+    func pauseNow() {
         session.pause()
+    }
+
+    func finishPause() async {
         await trackingSession.stop()
     }
 }
@@ -72,15 +75,15 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         super.init()
         session.delegate = self
         coordinator.isARSupported = ARWorldTrackingConfiguration.isSupported
+        coordinator.onChange = { [weak self] in
+            self?.publishMachine()
+        }
     }
 
     func requestStart() {
+        trackingMonitor = ARTrackingMonitor()
         coordinator.requestStart()
         publishMachine()
-    }
-
-    func syncPublishedState() {
-        syncFromCoordinator()
     }
 
     func requestStop() {
@@ -108,40 +111,31 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func handleTap(at point: CGPoint, in content: RealityViewCameraContent) {
-        syncFromCoordinator()
         guard machine.canPlace else { return }
         guard let hit = raycast(from: point, in: content) else { return }
         placementTransform = hit
-        coordinator.notePlacement()
         coordinator.applyPlacementEvent(.tapPlace)
         footprintTransform = nil
-        publishMachine()
     }
 
     func reposition() {
-        syncFromCoordinator()
         guard machine.canAdjustPlacement else { return }
         coordinator.applyPlacementEvent(.reposition)
         clearPlacementState()
-        publishMachine()
     }
 
     func reset() {
-        syncFromCoordinator()
         guard machine.canAdjustPlacement else { return }
         coordinator.applyPlacementEvent(.reset)
         clearPlacementState()
-        publishMachine()
     }
 
     func rotate(by radians: Float) {
-        syncFromCoordinator()
         guard machine.showsTank else { return }
         yawRadians += radians
     }
 
     func updateFootprint(in content: RealityViewCameraContent, viewSize: CGSize) {
-        syncFromCoordinator()
         guard machine.showsFootprint else {
             footprintTransform = nil
             return
@@ -150,7 +144,6 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         footprintTransform = raycast(from: center, in: content)
         if footprintTransform != nil {
             coordinator.applyPlacementEvent(.planeDetected)
-            publishMachine()
         }
     }
 
@@ -179,7 +172,6 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         }
         if found {
             coordinator.applyPlacementEvent(.planeDetected)
-            publishMachine()
         }
     }
 
@@ -209,7 +201,6 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
 
         if let event = trackingMonitor.event(for: sample) {
             coordinator.applyPlacementEvent(event)
-            publishMachine()
         }
     }
 
@@ -229,21 +220,15 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
         placementTransform = nil
         yawRadians = 0
         pendingTap = nil
-        coordinator.clearPlacement()
-        trackingMonitor = ARTrackingMonitor()
-    }
-
-    private func syncFromCoordinator() {
-        if !coordinator.hasPlacement {
-            placementTransform = nil
-        }
-        publishMachine()
     }
 
     private func publishMachine() {
         let next = coordinator.machine
         if next != machine {
             machine = next
+        }
+        if coordinator.actual == .stopped || coordinator.actual == .cameraDenied {
+            clearPlacementState()
         }
     }
 }

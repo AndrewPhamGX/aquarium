@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var tank: Tank
     @State private var species: [Species]
     @State private var loadError: String?
+    @StateObject private var arController = ARSessionController()
 
     init() {
         do {
@@ -36,7 +37,7 @@ struct ContentView: View {
                 case .virtual:
                     VirtualTankView(tank: tank, species: species)
                 case .ar:
-                    ARTankView(tank: tank, species: species) {
+                    ARTankView(tank: tank, species: species, controller: arController) {
                         mode = .virtual
                     }
                 }

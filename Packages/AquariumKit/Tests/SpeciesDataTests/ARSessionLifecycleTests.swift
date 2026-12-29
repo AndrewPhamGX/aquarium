@@ -23,14 +23,17 @@ final class FakeARSessionDriver: ARSessionDriving {
         }
     }
 
-    func pause() async {
+    func pauseNow() {
         pauseCount += 1
+        isPaused = true
+    }
+
+    func finishPause() async {
         if holdPauses {
             await withCheckedContinuation { continuation in
                 pauseWaiters.append(continuation)
             }
         }
-        isPaused = true
     }
 
     func finishOldestRun(_ outcome: ARSessionRunOutcome) {
@@ -38,19 +41,9 @@ final class FakeARSessionDriver: ARSessionDriving {
         runWaiters.removeFirst().resume(returning: outcome)
     }
 
-    func finishNewestRun(_ outcome: ARSessionRunOutcome) {
-        guard !runWaiters.isEmpty else { return }
-        runWaiters.removeLast().resume(returning: outcome)
-    }
-
     func finishOldestPause() {
         guard !pauseWaiters.isEmpty else { return }
         pauseWaiters.removeFirst().resume()
-    }
-
-    func finishNewestPause() {
-        guard !pauseWaiters.isEmpty else { return }
-        pauseWaiters.removeLast().resume()
     }
 
     var pendingRunCount: Int { runWaiters.count }
@@ -59,17 +52,17 @@ final class FakeARSessionDriver: ARSessionDriving {
 
 @MainActor
 struct ARSessionLifecycleTests {
-    @Test func startStopStartKeepsTheSecondSessionWhenTheFirstStartFinishesLast() async {
+    @Test func queuedStartStopStartEndsWithTheSecondSessionRunning() async throws {
         let driver = FakeARSessionDriver()
         let coordinator = ARSessionCoordinator(driver: driver)
 
         coordinator.requestStart()
-        await waitUntil { driver.pendingRunCount == 1 }
+        try await waitUntil { driver.pendingRunCount == 1 }
         coordinator.requestStop()
         coordinator.requestStart()
 
         driver.finishOldestRun(.running)
-        await waitUntil { driver.pauseCount == 1 && driver.pendingRunCount == 1 }
+        try await waitUntil { driver.pendingRunCount == 1 }
         driver.finishOldestRun(.running)
         await coordinator.waitUntilIdle()
 
@@ -80,20 +73,17 @@ struct ARSessionLifecycleTests {
         #expect(driver.runCount == 2)
     }
 
-    @Test func lateDenialFromAnOlderStartDoesNotOverrideANewerStart() async {
+    @Test func olderStartDenialDoesNotOverrideANewerStart() async throws {
         let driver = FakeARSessionDriver()
         let coordinator = ARSessionCoordinator(driver: driver)
 
         coordinator.requestStart()
-        await waitUntil { driver.pendingRunCount == 1 }
+        try await waitUntil { driver.pendingRunCount == 1 }
         coordinator.requestStop()
         coordinator.requestStart()
 
         driver.finishOldestRun(.cameraDenied)
-        await waitUntil { driver.pauseCount >= 1 }
-        if driver.pendingRunCount == 0 {
-            await waitUntil { driver.pendingRunCount == 1 }
-        }
+        try await waitUntil { driver.pendingRunCount == 1 }
         driver.finishOldestRun(.running)
         await coordinator.waitUntilIdle()
 
@@ -103,13 +93,13 @@ struct ARSessionLifecycleTests {
         #expect(driver.isPaused == false)
     }
 
-    @Test func overlappingStopsThenStartEndsRunning() async {
+    @Test func twoStopsThenStartEndsRunning() async throws {
         let driver = FakeARSessionDriver()
         driver.holdPauses = true
         let coordinator = ARSessionCoordinator(driver: driver)
 
         coordinator.requestStart()
-        await waitUntil { driver.pendingRunCount == 1 }
+        try await waitUntil { driver.pendingRunCount == 1 }
         driver.finishOldestRun(.running)
         await coordinator.waitUntilIdle()
         #expect(coordinator.actual == .running)
@@ -118,13 +108,11 @@ struct ARSessionLifecycleTests {
         coordinator.requestStop()
         coordinator.requestStart()
 
-        await waitUntil { driver.pendingPauseCount == 1 }
-        driver.finishNewestPause()
-        await waitUntil { driver.pendingPauseCount == 1 || driver.pendingRunCount == 1 }
-        if driver.pendingPauseCount == 1 {
-            driver.finishOldestPause()
-        }
-        await waitUntil { driver.pendingRunCount == 1 }
+        try await waitUntil { driver.pendingPauseCount == 1 }
+        driver.finishOldestPause()
+        try await waitUntil { driver.pendingPauseCount == 1 }
+        driver.finishOldestPause()
+        try await waitUntil { driver.pendingRunCount == 1 }
         driver.finishOldestRun(.running)
         await coordinator.waitUntilIdle()
 
@@ -133,18 +121,16 @@ struct ARSessionLifecycleTests {
         #expect(driver.isPaused == false)
     }
 
-    @Test func disappearThenImmediateReappearEndsRunningAndClearsPlacement() async {
+    @Test func disappearThenImmediateReappearEndsRunningAndResetsTheMachine() async {
         let driver = FakeARSessionDriver()
         driver.holdRuns = false
         let coordinator = ARSessionCoordinator(driver: driver)
 
         coordinator.requestStart()
         await coordinator.waitUntilIdle()
-        coordinator.notePlacement()
         coordinator.applyPlacementEvent(.planeDetected)
         coordinator.applyPlacementEvent(.tapPlace)
         #expect(coordinator.machine.state == .placed)
-        #expect(coordinator.hasPlacement == true)
 
         coordinator.requestStop()
         coordinator.requestStart()
@@ -152,24 +138,21 @@ struct ARSessionLifecycleTests {
 
         #expect(coordinator.desired == .running)
         #expect(coordinator.actual == .running)
-        #expect(coordinator.hasPlacement == false)
         #expect(coordinator.machine.state == .searchingForSurface)
         #expect(coordinator.machine.showsTank == false)
     }
 
-    @Test func firstPromptDenialPausesTheSessionAndClearsPlacement() async {
+    @Test func firstPromptDenialPausesTheSessionAndSetsCameraDenied() async throws {
         let driver = FakeARSessionDriver()
         let coordinator = ARSessionCoordinator(driver: driver)
 
         coordinator.requestStart()
-        await waitUntil { driver.pendingRunCount == 1 }
-        coordinator.notePlacement()
+        try await waitUntil { driver.pendingRunCount == 1 }
         driver.finishOldestRun(.cameraDenied)
         await coordinator.waitUntilIdle()
 
         #expect(coordinator.actual == .cameraDenied)
         #expect(coordinator.machine.state == .cameraDenied)
-        #expect(coordinator.hasPlacement == false)
         #expect(driver.isPaused == true)
         #expect(driver.pauseCount >= 1)
     }
@@ -193,12 +176,85 @@ struct ARSessionLifecycleTests {
         #expect(coordinator.actual == .running)
         #expect(driver.runCount == 1)
     }
+
+    @Test func stopStillPausesAfterViewSideReferencesAreReleased() async throws {
+        let driver = FakeARSessionDriver()
+        driver.holdRuns = false
+        let coordinator = ARSessionCoordinator(driver: driver)
+        var viewSide: ARSessionCoordinator? = coordinator
+
+        coordinator.requestStart()
+        await coordinator.waitUntilIdle()
+        viewSide?.requestStop()
+        viewSide = nil
+        await coordinator.waitUntilIdle()
+
+        #expect(driver.pauseCount >= 1)
+        #expect(driver.isPaused == true)
+        #expect(coordinator.actual == .stopped)
+    }
+
+    @Test func unsupportedStartPublishesWithoutAFrameTick() async {
+        let driver = FakeARSessionDriver()
+        let coordinator = ARSessionCoordinator(driver: driver)
+        coordinator.isARSupported = false
+        var published: [ARPlacementState] = []
+        coordinator.onChange = { published.append(coordinator.machine.state) }
+
+        coordinator.requestStart()
+        await coordinator.waitUntilIdle()
+
+        #expect(published.contains(.unsupported))
+        #expect(coordinator.machine.state == .unsupported)
+        #expect(driver.runCount == 0)
+    }
+
+    @Test func alreadyDeniedStartPublishesWithoutAFrameTick() async {
+        let driver = FakeARSessionDriver()
+        driver.holdRuns = false
+        driver.nextOutcome = .cameraDenied
+        let coordinator = ARSessionCoordinator(driver: driver)
+        var published: [ARPlacementState] = []
+        coordinator.onChange = { published.append(coordinator.machine.state) }
+
+        coordinator.requestStart()
+        await coordinator.waitUntilIdle()
+
+        #expect(published.contains(.cameraDenied))
+        #expect(coordinator.machine.state == .cameraDenied)
+        #expect(driver.isPaused == true)
+    }
+
+    @Test func deniedThenRegrantPublishesSearchingWithoutAFrameTick() async {
+        let driver = FakeARSessionDriver()
+        driver.holdRuns = false
+        driver.nextOutcome = .cameraDenied
+        let coordinator = ARSessionCoordinator(driver: driver)
+        var published: [ARPlacementState] = []
+        coordinator.onChange = { published.append(coordinator.machine.state) }
+
+        coordinator.requestStart()
+        await coordinator.waitUntilIdle()
+        #expect(coordinator.machine.state == .cameraDenied)
+
+        driver.nextOutcome = .running
+        coordinator.requestStart()
+        await coordinator.waitUntilIdle()
+
+        #expect(published.contains(.searchingForSurface))
+        #expect(coordinator.machine.state == .searchingForSurface)
+        #expect(coordinator.actual == .running)
+    }
 }
 
 @MainActor
-private func waitUntil(_ condition: @escaping () -> Bool) async {
+private func waitUntil(_ condition: @escaping () -> Bool) async throws {
     for _ in 0..<200 {
         if condition() { return }
         await Task.yield()
     }
+    Issue.record("Condition was not met before the wait limit.")
+    throw WaitTimeout()
 }
+
+private struct WaitTimeout: Error {}
