@@ -1,0 +1,59 @@
+name: AquariumPlanner
+options:
+  bundleIdPrefix: com.andrewphamgx
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    SWIFT_VERSION: "6.0"
+packages:
+  AquariumKit:
+    path: Packages/AquariumKit
+targets:
+  AquariumPlanner:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: AquariumPlanner
+    dependencies:
+      - package: AquariumKit
+        product: SpeciesData
+      - package: AquariumKit
+        product: Scene3D
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.andrewphamgx.AquariumPlanner
+        PRODUCT_NAME: AquariumPlanner
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: false
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: false
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
+        INFOPLIST_KEY_CFBundleDisplayName: Aquarium Planner
+        INFOPLIST_KEY_LSRequiresIPhoneOS: true
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: Aquarium Planner uses the camera to place a real-size tank on a table in AR.
+        GENERATE_INFOPLIST_FILE: true
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+    scheme:
+      testTargets: []
+      gatherCoverageData: false
+    info:
+      path: AquariumPlanner/Info.plist
+      properties:
+        CFBundleDisplayName: Aquarium Planner
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: Aquarium Planner uses the camera to place a real-size tank on a table in AR.
