@@ -1,3 +1,6 @@
+# macos-latest currently ships Xcode 26.6. This job compiles the iOS 26
+# fallback in ARSessionController, not the iOS 27 path that runs on Andrew's phone.
+# A green check is not coverage of that iOS 27 path.
 name: ios-build
 
 on:
@@ -5,13 +8,17 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  build-ios26-fallback:
+    name: Build iOS 26 fallback, not the iOS 27 path
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest stable Xcode on the runner
-        uses: maxim-lobanov/setup-xcode@v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: latest-stable
       - name: Check Xcode, iOS SDK, and deployment target
@@ -29,7 +36,7 @@ jobs:
             exit 1
           fi
           if [ "${sdk_major}" -lt 27 ]; then
-            echo "The newest Xcode on macos-latest provides iOS SDK ${sdk}. Local builds use Xcode 27.3 and the iOS 27 SDK."
+            echo "The newest Xcode on macos-latest provides iOS SDK ${sdk}. This job compiles the iOS 26 fallback. Local builds use Xcode 27.3 and the iOS 27 SDK."
           fi
       - name: Build AquariumPlanner for the iOS Simulator
         run: xcodebuild build -scheme AquariumPlanner -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
