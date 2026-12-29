@@ -35,15 +35,15 @@ struct ARTankView: View {
             }
         }
         .task {
-            await controller.start()
+            controller.requestStart()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await controller.recheckCameraPermission() }
+                controller.recheckCameraPermission()
             }
         }
         .onDisappear {
-            Task { await controller.stop() }
+            controller.requestStop()
         }
     }
 
@@ -71,6 +71,7 @@ struct ARTankView: View {
                     controller.handleTap(at: tap, in: content)
                     controller.pendingTap = nil
                 }
+                controller.syncPublishedState()
                 syncEntities()
             }
         }
