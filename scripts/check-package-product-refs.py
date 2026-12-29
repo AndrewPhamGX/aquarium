@@ -36,7 +36,17 @@ def main() -> int:
             print(f"{name} does not reference the local AquariumKit package", file=sys.stderr)
             return 1
 
-    print(f"checked {len(blocks)} package products; all reference the local package")
+    products = {name for _package_line, name in blocks}
+    required = {"SpeciesData", "Scene3D"}
+    if products != required:
+        print(
+            "expected package products SpeciesData and Scene3D, found: "
+            + (", ".join(sorted(products)) if products else "none"),
+            file=sys.stderr,
+        )
+        return 1
+
+    print("checked SpeciesData and Scene3D; both reference the local package")
     return 0
 
 

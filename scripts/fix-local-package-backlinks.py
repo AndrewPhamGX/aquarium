@@ -47,8 +47,14 @@ def main() -> int:
         return prefix + package_line + suffix
 
     updated, count = PRODUCT_BLOCK.subn(replace, text)
-    if count == 0:
-        print("no XCSwiftPackageProductDependency entries found", file=sys.stderr)
+    products = {match.group(4) for match in PRODUCT_BLOCK.finditer(updated)}
+    required = {"SpeciesData", "Scene3D"}
+    if products != required:
+        print(
+            "expected package products SpeciesData and Scene3D, found: "
+            + (", ".join(sorted(products)) if products else "none"),
+            file=sys.stderr,
+        )
         return 1
 
     if updated != text:
