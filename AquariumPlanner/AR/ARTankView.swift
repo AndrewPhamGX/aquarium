@@ -66,9 +66,9 @@ struct ARTankView: View {
                 if let sceneRoot {
                     Scene3D.updateSwimming(in: sceneRoot, deltaTime: event.deltaTime)
                 }
-                controller.updateFootprint(in: content, viewSize: controller.viewSize)
+                controller.updateFootprint(viewSize: controller.viewSize)
                 if let tap = controller.pendingTap {
-                    controller.handleTap(at: tap, in: content)
+                    controller.handleTap(at: tap)
                     controller.pendingTap = nil
                 }
                 syncEntities()
