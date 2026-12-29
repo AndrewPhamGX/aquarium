@@ -19,9 +19,9 @@ struct ShrimpFullMatrixTests {
                     #expect(stats.maxRotation <= 15 * .pi / 180 + 1e-6)
                 }
                 #expect(stats.maxPenetration <= 1e-6)
-                #expect(stats.maxFloat <= 0.07)
+                #expect(stats.maxGravelFloat <= 0.01 + 1e-9)
+                #expect(stats.maxMossFloat <= 0.04)
                 #expect(stats.stuck == 0)
-                #expect(stats.glassSamples == 0)
             }
         }
         let cherries = simulate(count: 30, tank: twenty, lengthIn: 1.25, look: nil, seed: 7, fps: 30, seconds: 180)

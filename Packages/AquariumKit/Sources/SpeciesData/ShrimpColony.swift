@@ -94,6 +94,7 @@ public struct ShrimpColony: Sendable {
             lengthIn: lengthIn,
             spacing: motion.minStartSpacing,
             body: startBody,
+            envelopeRadius: envelopeRadius,
             rng: &colonyRNG
         )
         for index in 0..<count {
@@ -122,14 +123,21 @@ public struct ShrimpColony: Sendable {
                 tailCurl: 0
             )
             if !body(mind: mind, tailCurl: 0).clearsSurface(surface, feet: pose.feet, orientation: pose.orientation) {
-                pose = floorPose(
-                    feet: SurfaceVec3(x: 0, y: surface.gravelY, z: 0),
+                pose = clearingStart(
                     heading: heading,
                     surface: surface,
                     phase: phase,
                     body: body(mind: mind, tailCurl: 0),
-                    antennaAngle: 0,
-                    tailCurl: 0
+                    existing: poses.map(\.feet)
+                )
+            }
+            if poses.contains(where: { hypot($0.x - pose.x, $0.z - pose.z) < motion.minStartSpacing }) {
+                pose = clearingStart(
+                    heading: heading,
+                    surface: surface,
+                    phase: phase,
+                    body: body(mind: mind, tailCurl: 0),
+                    existing: poses.map(\.feet)
                 )
             }
             poses.append(pose)
@@ -148,6 +156,7 @@ public struct ShrimpColony: Sendable {
             accumulator -= motion.fixedDt
             steps += 1
         }
+        // 30 substeps cover 0.5 s. Below 2 fps the leftover frame time is dropped on purpose.
         if steps == motion.maxSubsteps, accumulator >= motion.fixedDt {
             accumulator = motion.fixedDt
         }
@@ -157,6 +166,9 @@ public struct ShrimpColony: Sendable {
         self.moss = moss
         let surface = surfaceModel()
         for index in poses.indices {
+            if poses[index].phase == .flicking || poses[index].phase == .drifting {
+                continue
+            }
             poses[index] = floorPose(
                 feet: poses[index].feet,
                 heading: minds[index].heading,
@@ -247,7 +259,9 @@ public struct ShrimpColony: Sendable {
         if !drawn.clearsSurface(surface, feet: pose.feet, orientation: pose.orientation) {
             let deficit = drawn.floorDeficit(surface: surface, feet: pose.feet, orientation: pose.orientation)
             if deficit > 0 {
-                pose.y += deficit
+                let floor = surface.floorHeight(x: pose.x, z: pose.z)
+                let allowed = pose.surface == .moss ? deficit : min(deficit, max(0, 0.01 - (pose.y - floor)))
+                pose.y += allowed
             }
             drawn = body(for: pose)
         }
@@ -258,12 +272,17 @@ public struct ShrimpColony: Sendable {
             let held = body(for: pose)
             let deficit = held.floorDeficit(surface: surface, feet: pose.feet, orientation: pose.orientation)
             if deficit > 0 {
-                pose.y += deficit
+                let floor = surface.floorHeight(x: pose.x, z: pose.z)
+                let allowed = pose.surface == .moss ? deficit : min(deficit, max(0, 0.01 - (pose.y - floor)))
+                pose.y += allowed
             }
         }
         let turn = poses[index].orientation.angle(to: pose.orientation)
         if turn > 8 * .pi / 180 {
             pose = Self.blendOrientation(from: poses[index], toward: pose, maxDegrees: 8)
+        }
+        if !body(for: pose).clearsSurface(surface, feet: pose.feet, orientation: pose.orientation) {
+            pose = poses[index]
         }
         poses[index] = pose
     }
@@ -366,7 +385,7 @@ public struct ShrimpColony: Sendable {
 
     private mutating func walk(_ pose: ShrimpPose, index: Int, dt: Double, surface: AquariumSurface) -> ShrimpPose {
         var desired = minds[index].heading + minds[index].rng.signed(0.15) * dt
-        if let moss = surface.moss, minds[index].rng.unit() < 0.35 {
+        if let moss = surface.moss, minds[index].rng.unit() < 0.10 {
             desired = atan2(moss.x - pose.x, moss.z - pose.z)
         }
         let body = body(mind: minds[index], tailCurl: 0)
@@ -410,7 +429,9 @@ public struct ShrimpColony: Sendable {
                     antennaAngle: pose.antennaAngle,
                     tailCurl: 0
                 )
-                if climbed.feet.distance(to: pose.feet) <= 0.1,
+                let horizontal = hypot(climbed.x - pose.x, climbed.z - pose.z)
+                if horizontal <= 0.1,
+                   climbed.feet.distance(to: pose.feet) <= 0.1,
                    body.clearsSurface(surface, feet: climbed.feet, orientation: climbed.orientation) {
                     minds[index].heading = climbed.headingRadians
                     return climbed
@@ -553,11 +574,12 @@ public struct ShrimpColony: Sendable {
         for _ in 0..<3 {
             let deficit = body.floorDeficit(surface: surface, feet: placed, orientation: orientation)
             if deficit > 0 {
-                placed.y += deficit
+                let allowed = sample.surface == .moss ? deficit : min(deficit, max(0, 0.01 - (placed.y - sample.point.y)))
+                placed.y += allowed
             }
             var pushX = 0.0
             var pushZ = 0.0
-            for point in body.worldPoints(feet: placed, orientation: orientation) {
+            for point in body.clearancePoints(feet: placed, orientation: orientation) {
                 if point.x > surface.innerHalfLength { pushX = min(pushX, surface.innerHalfLength - point.x) }
                 if point.x < -surface.innerHalfLength { pushX = max(pushX, -surface.innerHalfLength - point.x) }
                 if point.z > surface.innerHalfWidth { pushZ = min(pushZ, surface.innerHalfWidth - point.z) }
@@ -674,6 +696,7 @@ public struct ShrimpColony: Sendable {
         lengthIn: Double,
         spacing: Double,
         body: ShrimpBody,
+        envelopeRadius: Double,
         rng: inout SplitMix64
     ) -> [SurfaceVec3] {
         let golden = Double.pi * (3 - sqrt(5))
@@ -686,7 +709,8 @@ public struct ShrimpColony: Sendable {
                 let angle = Double(index) * golden + Double(attempt) * 0.31 + rng.signed(0.02)
                 let x = min(max(radius * cos(angle), -surface.innerHalfLength + margin), surface.innerHalfLength - margin)
                 let z = min(max(radius * sin(angle) * 0.5, -surface.innerHalfWidth + margin), surface.innerHalfWidth - margin)
-                let candidate = surface.floorSample(x: x, z: z).point
+                var candidate = surface.floorSample(x: x, z: z).point
+                candidate = Self.clampFloor(feet: candidate, surface: surface, radius: envelopeRadius)
                 let spaced = points.allSatisfy({ hypot($0.x - candidate.x, $0.z - candidate.z) >= spacing })
                 let sample = surface.floorSample(x: candidate.x, z: candidate.z)
                 let orientation = ShrimpQuat.frame(
@@ -695,8 +719,10 @@ public struct ShrimpColony: Sendable {
                 )
                 var feet = sample.point
                 let deficit = body.floorDeficit(surface: surface, feet: feet, orientation: orientation)
-                if deficit > 0 { feet.y += deficit }
-                if spaced, body.clearsSurface(surface, feet: feet, orientation: orientation) {
+                if deficit > 0.01, sample.surface != .moss { continue }
+                if deficit > 0, sample.surface == .moss || deficit <= 0.01 { feet.y += deficit }
+                if spaced, surface.floorSurface(x: feet.x, z: feet.z) != .moss,
+                   body.clearsSurface(surface, feet: feet, orientation: orientation) {
                     chosen = candidate
                     break
                 }
@@ -707,6 +733,52 @@ public struct ShrimpColony: Sendable {
             points.append(chosen)
         }
         return points
+    }
+
+    private func clearingStart(
+        heading: Double,
+        surface: AquariumSurface,
+        phase: CrawlPhase,
+        body: ShrimpBody,
+        existing: [SurfaceVec3]
+    ) -> ShrimpPose {
+        let margin = 0.4
+        let step = 0.25
+        var best: ShrimpPose?
+        var bestGap = -1.0
+        var x = -surface.innerHalfLength + margin
+        while x <= surface.innerHalfLength - margin {
+            var z = -surface.innerHalfWidth + margin
+            while z <= surface.innerHalfWidth - margin {
+                let candidate = floorPose(
+                    feet: surface.floorSample(x: x, z: z).point,
+                    heading: heading,
+                    surface: surface,
+                    phase: phase,
+                    body: body,
+                    antennaAngle: 0,
+                    tailCurl: 0
+                )
+                let gap = existing.map { hypot($0.x - candidate.x, $0.z - candidate.z) }.min() ?? .infinity
+                if candidate.surface != .moss,
+                   body.clearsSurface(surface, feet: candidate.feet, orientation: candidate.orientation),
+                   gap > bestGap {
+                    bestGap = gap
+                    best = candidate
+                }
+                z += step
+            }
+            x += step
+        }
+        return best ?? floorPose(
+            feet: surface.floorSample(x: 0, z: 0).point,
+            heading: heading,
+            surface: surface,
+            phase: phase,
+            body: body,
+            antennaAngle: 0,
+            tailCurl: 0
+        )
     }
 
     private static func fallbackStart(
@@ -723,6 +795,10 @@ public struct ShrimpColony: Sendable {
             var z = -surface.innerHalfWidth + margin
             while z <= surface.innerHalfWidth - margin {
                 let candidate = surface.floorSample(x: x, z: z).point
+                if surface.floorSurface(x: candidate.x, z: candidate.z) == .moss { 
+                    z += step
+                    continue
+                }
                 let gap = existing.map { hypot($0.x - candidate.x, $0.z - candidate.z) }.min() ?? .infinity
                 if gap > bestGap {
                     bestGap = gap

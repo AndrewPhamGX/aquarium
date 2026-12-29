@@ -30,6 +30,8 @@ public enum Scene3D {
             root.addChild(makeMoss(surface: surface))
         }
 
+        // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
+        precondition(tank.hasSingleSpeciesStock, "Scene3D accepts single-species shrimp stock only.")
         let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
         var looks: [Creature] = []
         for item in tank.stock {
@@ -49,21 +51,13 @@ public enum Scene3D {
             seed: UInt64.random(in: UInt64.min...UInt64.max),
             look: body
         )
+        let meshes = ShrimpMeshes(look: body)
         var shrimpEntities: [Entity] = []
         var partEntities: [[String: Entity]] = []
         for index in colony.poses.indices {
-            let look = looks[index]
-            let shrimpLook = shrimpLook(look)
-            let meshes = ShrimpMeshes(look: shrimpLook)
-            let made = makeShrimp(look: look, meshes: meshes)
+            let made = makeShrimp(look: lead, meshes: meshes)
             made.entity.name = "\(shrimpName)-\(index)"
-            let drawn = ShrimpBody.make(
-                look: shrimpLook,
-                lengthIn: look.adultSizeIn,
-                antennaAngle: colony.poses[index].antennaAngle,
-                tailCurl: colony.poses[index].tailCurl
-            )
-            apply(pose: colony.poses[index], to: made.entity, body: drawn, parts: made.parts)
+            apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
             root.addChild(made.entity)
             shrimpEntities.append(made.entity)
             partEntities.append(made.parts)
@@ -78,14 +72,7 @@ public enum Scene3D {
         crawl.colony.step(deltaTime: deltaTime)
         root.components.set(crawl)
         for (index, pose) in crawl.colony.poses.enumerated() where index < crawl.shrimp.count {
-            let look = crawl.looks[index]
-            let drawn = ShrimpBody.make(
-                look: shrimpLook(look),
-                lengthIn: look.adultSizeIn,
-                antennaAngle: pose.antennaAngle,
-                tailCurl: pose.tailCurl
-            )
-            apply(pose: pose, to: crawl.shrimp[index], body: drawn, parts: crawl.parts[index])
+            apply(pose: pose, to: crawl.shrimp[index], body: crawl.colony.body(for: pose), parts: crawl.parts[index])
         }
     }
 
@@ -141,6 +128,13 @@ public enum Scene3D {
                     Float(TankLayout.meters(fromInches: radius) / 0.01),
                     Float(TankLayout.meters(fromInches: length) / 0.02),
                     Float(TankLayout.meters(fromInches: radius) / 0.01),
+                ]
+            case .ellipticalCylinder(let radiusX, let radiusY, let length):
+                entity = ModelEntity(mesh: meshes.cylinder, materials: [material])
+                entity.scale = [
+                    Float(TankLayout.meters(fromInches: radiusX) / 0.01),
+                    Float(TankLayout.meters(fromInches: length) / 0.02),
+                    Float(TankLayout.meters(fromInches: radiusY) / 0.01),
                 ]
             }
             entity.name = part.name

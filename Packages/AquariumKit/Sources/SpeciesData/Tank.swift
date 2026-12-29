@@ -16,6 +16,10 @@ public struct Tank: Codable, Identifiable, Sendable {
 
     public var gallons: Double { lengthIn * widthIn * heightIn / 231 }
 
+    public var hasSingleSpeciesStock: Bool {
+        Set(stock.filter { $0.count > 0 }.map(\.speciesId)).count <= 1
+    }
+
     public init(
         id: UUID = UUID(),
         name: String,
