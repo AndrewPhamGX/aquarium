@@ -127,8 +127,14 @@ struct ARTankView: View {
     private var statusText: String {
         switch controller.machine.state {
         case .searchingForSurface:
+            if controller.waitingForTrackingFrame {
+                return "Waiting for AR tracking. Move the phone slowly over a table."
+            }
             return "Find a horizontal surface. Move the phone slowly over a table."
         case .surfaceFound:
+            if controller.waitingForTrackingFrame {
+                return "Waiting for AR tracking. Move the phone slowly over a table."
+            }
             return "Surface found. Tap to place the 24 in tank at real size."
         case .placed:
             return "Tank placed at 1:1 scale. Walk around it. Pinch scaling is off."

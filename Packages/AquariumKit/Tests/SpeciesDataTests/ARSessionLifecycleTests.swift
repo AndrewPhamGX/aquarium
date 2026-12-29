@@ -5,7 +5,7 @@ import Testing
 final class FakeARSessionDriver: ARSessionDriving {
     private(set) var runCount = 0
     private(set) var pauseCount = 0
-    private(set) var isPaused = true
+    var isPaused = true
     private var runWaiters: [CheckedContinuation<ARSessionRunOutcome, Never>] = []
     private var pauseWaiters: [CheckedContinuation<Void, Never>] = []
     var holdRuns = true
@@ -133,6 +133,7 @@ struct ARSessionLifecycleTests {
         #expect(coordinator.machine.state == .placed)
 
         coordinator.requestStop()
+        #expect(coordinator.machine.showsTank == false)
         coordinator.requestStart()
         await coordinator.waitUntilIdle()
 
@@ -181,12 +182,10 @@ struct ARSessionLifecycleTests {
         let driver = FakeARSessionDriver()
         driver.holdRuns = false
         let coordinator = ARSessionCoordinator(driver: driver)
-        var viewSide: ARSessionCoordinator? = coordinator
 
         coordinator.requestStart()
         await coordinator.waitUntilIdle()
-        viewSide?.requestStop()
-        viewSide = nil
+        coordinator.requestStop()
         await coordinator.waitUntilIdle()
 
         #expect(driver.pauseCount >= 1)
@@ -244,6 +243,24 @@ struct ARSessionLifecycleTests {
         #expect(published.contains(.searchingForSurface))
         #expect(coordinator.machine.state == .searchingForSurface)
         #expect(coordinator.actual == .running)
+    }
+
+    @Test func stopDuringAnInFlightRunPausesAgainWhenTheRunFinishes() async throws {
+        let driver = FakeARSessionDriver()
+        let coordinator = ARSessionCoordinator(driver: driver)
+
+        coordinator.requestStart()
+        try await waitUntil { driver.pendingRunCount == 1 }
+        coordinator.requestStop()
+        #expect(driver.isPaused == true)
+
+        driver.isPaused = false
+        driver.finishOldestRun(.running)
+        await coordinator.waitUntilIdle()
+
+        #expect(coordinator.desired == .stopped)
+        #expect(driver.isPaused == true)
+        #expect(coordinator.machine.showsTank == false)
     }
 }
 

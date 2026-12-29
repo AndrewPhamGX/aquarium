@@ -4,6 +4,7 @@ import Combine
 import Foundation
 import RealityKit
 import SpeciesData
+import UIKit
 
 @MainActor
 final class ARKitSessionDriver: ARSessionDriving {
@@ -30,10 +31,17 @@ final class ARKitSessionDriver: ARSessionDriving {
             sceneUnderstanding: [],
             camera: .back
         )
-        if let unavailable = await trackingSession.run(configuration) {
-            if unavailable.missingCameraAuthorization == true {
-                return .cameraDenied
-            }
+        #if targetEnvironment(simulator)
+        let unavailable = await trackingSession.run(configuration)
+        #else
+        let unavailable = await trackingSession.run(
+            configuration,
+            session: session,
+            arConfiguration: arConfiguration
+        )
+        #endif
+        if let unavailable, unavailable.missingCameraAuthorization == true {
+            return .cameraDenied
         }
 
         let updatedStatus = AVCaptureDevice.authorizationStatus(for: .video)
@@ -58,8 +66,11 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     private(set) var footprintTransform: simd_float4x4?
     private(set) var placementTransform: simd_float4x4?
     @Published var yawRadians: Float = 0
+    @Published private(set) var waitingForTrackingFrame = false
     var pendingTap: CGPoint?
     var viewSize: CGSize = .zero
+    private var lastTrackingFrameAt: Date?
+    private var sessionStartedAt: Date?
 
     let session = ARSession()
     private let coordinator: ARSessionCoordinator
@@ -81,14 +92,21 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func requestStart() {
-        trackingMonitor = ARTrackingMonitor()
+        let generation = coordinator.generation
         coordinator.requestStart()
+        if coordinator.generation != generation {
+            trackingMonitor = ARTrackingMonitor()
+            sessionStartedAt = Date()
+            lastTrackingFrameAt = nil
+            waitingForTrackingFrame = false
+        }
         publishMachine()
     }
 
     func requestStop() {
         coordinator.requestStop()
         clearPlacementState()
+        waitingForTrackingFrame = false
         publishMachine()
     }
 
@@ -136,6 +154,7 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func updateFootprint(viewSize: CGSize) {
+        noteTrackingFrame()
         guard machine.showsFootprint else {
             footprintTransform = nil
             return
@@ -205,18 +224,52 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     private func raycast(from point: CGPoint) -> simd_float4x4? {
-        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
         guard let frame = session.currentFrame else { return nil }
-        let normalized = CGPoint(
-            x: point.x / viewSize.width,
-            y: point.y / viewSize.height
-        )
+        guard let queryPoint = ARRaycastQueryPoint.queryPoint(
+            viewPoint: point,
+            viewSize: viewSize,
+            mode: ARRaycastQueryPoint.shippedMode,
+            imageToView: imageToViewTransform(for: frame)
+        ) else { return nil }
         let query = frame.raycastQuery(
-            from: normalized,
+            from: queryPoint,
             allowing: .existingPlaneGeometry,
             alignment: .horizontal
         )
         return session.raycast(query).first?.worldTransform
+    }
+
+    private func imageToViewTransform(for frame: ARFrame) -> ARAffineTransform {
+        let transform: CGAffineTransform
+        if #available(iOS 27.0, *) {
+            let angle = session.viewRotationAngle ?? 90
+            transform = frame.displayTransform(viewRotationAngle: angle, viewportSize: viewSize)
+        } else {
+            transform = frame.displayTransform(for: .portrait, viewportSize: viewSize)
+        }
+        return ARAffineTransform(
+            a: Double(transform.a),
+            b: Double(transform.b),
+            c: Double(transform.c),
+            d: Double(transform.d),
+            tx: Double(transform.tx),
+            ty: Double(transform.ty)
+        )
+    }
+
+    private func noteTrackingFrame() {
+        if session.currentFrame != nil {
+            lastTrackingFrameAt = Date()
+            if waitingForTrackingFrame {
+                waitingForTrackingFrame = false
+            }
+            return
+        }
+        let started = lastTrackingFrameAt ?? sessionStartedAt
+        let missing = started.map { Date().timeIntervalSince($0) >= 2 } ?? false
+        if waitingForTrackingFrame != missing {
+            waitingForTrackingFrame = missing
+        }
     }
 
     private func clearPlacementState() {
