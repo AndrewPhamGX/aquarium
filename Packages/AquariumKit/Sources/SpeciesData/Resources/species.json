@@ -1,7 +1,22 @@
 [
   {
-    "id": "placeholder-fish",
-    "commonName": "Placeholder fish",
-    "adultLengthIn": 3.0
+    "id": "cherry-shrimp",
+    "common_name": "Cherry shrimp",
+    "kind": "shrimp",
+    "locomotion": "crawl",
+    "adult_size_in": 1.25,
+    "values_are_placeholders": true,
+    "appearance": {
+      "shrimp": {
+        "length_in": 1.25,
+        "base_color": "#D9343A",
+        "fin_color": null,
+        "patterns": [],
+        "segment_count": 6,
+        "tail_fan": 0.28,
+        "antenna_length": 0.80,
+        "translucency": 0.10
+      }
+    }
   }
 ]

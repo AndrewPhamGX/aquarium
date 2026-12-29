@@ -6,7 +6,7 @@ import UIKit
 
 struct ARTankView: View {
     let tank: Tank
-    let species: [Species]
+    let creatures: [Creature]
     @ObservedObject var controller: ARSessionController
     var onBackToVirtual: () -> Void
 
@@ -64,8 +64,9 @@ struct ARTankView: View {
 
             updateSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 if let sceneRoot {
-                    Scene3D.updateSwimming(in: sceneRoot, deltaTime: event.deltaTime)
+                    Scene3D.updateCrawling(in: sceneRoot, deltaTime: event.deltaTime)
                 }
+                controller.noteTrackingFrame()
                 controller.updateFootprint(viewSize: controller.viewSize)
                 if let tap = controller.pendingTap {
                     controller.handleTap(at: tap)
@@ -137,8 +138,14 @@ struct ARTankView: View {
             }
             return "Surface found. Tap to place the 24 in tank at real size."
         case .placed:
+            if controller.waitingForTrackingFrame {
+                return "Waiting for AR tracking. Move the phone slowly over a table."
+            }
             return "Tank placed at 1:1 scale. Walk around it. Pinch scaling is off."
         case .trackingInterrupted:
+            if controller.waitingForTrackingFrame {
+                return "Waiting for AR tracking. Move the phone slowly over a table."
+            }
             return "Tracking interrupted. Hold still until tracking recovers."
         case .unsupported, .cameraDenied:
             return ""
@@ -193,7 +200,7 @@ struct ARTankView: View {
 
         if controller.machine.showsTank, placedAnchor == nil, let transform = controller.placementTransform {
             let anchor = AnchorEntity(.world(transform: transform))
-            let root = Scene3D.makeScene(tank: tank, species: species)
+            let root = Scene3D.makeScene(tank: tank, creatures: creatures)
             root.orientation = simd_quatf(angle: controller.yawRadians, axis: [0, 1, 0])
             anchor.addChild(root)
             worldRoot.addChild(anchor)

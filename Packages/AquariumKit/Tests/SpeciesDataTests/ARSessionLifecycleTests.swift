@@ -178,7 +178,7 @@ struct ARSessionLifecycleTests {
         #expect(driver.runCount == 1)
     }
 
-    @Test func stopStillPausesAfterViewSideReferencesAreReleased() async throws {
+    @Test func stopPausesTheRunningSession() async throws {
         let driver = FakeARSessionDriver()
         driver.holdRuns = false
         let coordinator = ARSessionCoordinator(driver: driver)

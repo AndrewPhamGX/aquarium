@@ -5,7 +5,7 @@ import SwiftUI
 
 struct VirtualTankView: View {
     let tank: Tank
-    let species: [Species]
+    let creatures: [Creature]
 
     @State private var updateSubscription: EventSubscription?
 
@@ -14,7 +14,7 @@ struct VirtualTankView: View {
             content.camera = .virtual
             content.environment = .default
 
-            let root = Scene3D.makeScene(tank: tank, species: species)
+            let root = Scene3D.makeScene(tank: tank, creatures: creatures)
             content.add(root)
             content.cameraTarget = root
 
@@ -28,7 +28,7 @@ struct VirtualTankView: View {
             content.add(camera)
 
             updateSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
-                Scene3D.updateSwimming(in: root, deltaTime: event.deltaTime)
+                Scene3D.updateCrawling(in: root, deltaTime: event.deltaTime)
             }
         }
         .realityViewCameraControls(.orbit)

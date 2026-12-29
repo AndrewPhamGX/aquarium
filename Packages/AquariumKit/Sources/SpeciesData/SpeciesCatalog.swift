@@ -1,16 +1,16 @@
 import Foundation
 
 public struct SpeciesCatalog: Sendable {
-    public static let placeholderFishID = "placeholder-fish"
+    public static let cherryShrimpID = ShrimpLookCatalog.cherryID
 
-    public let speciesList: [Species]
+    public let creatures: [Creature]
 
-    public init(speciesList: [Species]) {
-        self.speciesList = speciesList
+    public init(creatures: [Creature]) {
+        self.creatures = creatures
     }
 
-    public func species(id: String) -> Species? {
-        speciesList.first { $0.id == id }
+    public func creature(id: String) -> Creature? {
+        creatures.first { $0.id == id }
     }
 
     public static func loadBundled() throws -> SpeciesCatalog {
@@ -18,8 +18,10 @@ public struct SpeciesCatalog: Sendable {
             throw SpeciesCatalogError.missingResource
         }
         let data = try Data(contentsOf: url)
-        let speciesList = try JSONDecoder().decode([Species].self, from: data)
-        return SpeciesCatalog(speciesList: speciesList)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let creatures = try decoder.decode([Creature].self, from: data)
+        return SpeciesCatalog(creatures: creatures)
     }
 }
 

@@ -54,7 +54,7 @@ public struct Tank: Codable, Identifiable, Sendable {
     }
 
     public static func twentyGallonHigh(
-        stock: [StockItem] = [StockItem(speciesId: SpeciesCatalog.placeholderFishID, count: 1)]
+        stock: [StockItem] = [StockItem(speciesId: SpeciesCatalog.cherryShrimpID, count: ShrimpLookCatalog.defaultColonyCount)]
     ) throws -> Tank {
         try Tank(
             name: "20 gal",
