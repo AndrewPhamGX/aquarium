@@ -28,6 +28,7 @@ targets:
         product: Scene3D
       - sdk: ARKit.framework
       - sdk: RealityKit.framework
+      - sdk: AVFoundation.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.andrewphamgx.AquariumPlanner

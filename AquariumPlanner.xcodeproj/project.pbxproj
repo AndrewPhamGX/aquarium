@@ -18,6 +18,7 @@
 		91A4BF99D48D484682FA8CC4 /* Scene3D in Frameworks */ = {isa = PBXBuildFile; productRef = 9936CF5E7CF2B965E0D9BF2C /* Scene3D */; };
 		A26EC3D5643E35D35CFA3060 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3384FF2ABC0723005E7001E4 /* Assets.xcassets */; };
 		B7E282E6BA3656A28046DC20 /* ARTankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B2F290E286A18139CFC2ED8 /* ARTankView.swift */; };
+		C6F961BEDA10D72C5A45319F /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E77CAF4214DB289D61E60A7D /* AVFoundation.framework */; };
 		F1D9C633C0A256A8256CA3D2 /* VirtualTankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC32A2E0138928BD340F730 /* VirtualTankView.swift */; };
 /* End PBXBuildFile section */
 
@@ -33,6 +34,7 @@
 		77969FBA14A2D8B13EC67641 /* AquariumPlannerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumPlannerApp.swift; sourceTree = "<group>"; };
 		A7A9BBCD4A97E4FCFCBC781E /* AquariumPlanner.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AquariumPlanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B28102BAB275F48D6156D4B5 /* CreditsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreditsView.swift; sourceTree = "<group>"; };
+		E77CAF4214DB289D61E60A7D /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		F10C35F1461C023AD8986E00 /* ARKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ARKit.framework; path = System/Library/Frameworks/ARKit.framework; sourceTree = SDKROOT; };
 		F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARSessionController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -46,6 +48,7 @@
 				91A4BF99D48D484682FA8CC4 /* Scene3D in Frameworks */,
 				89562B177AECDFF75645583D /* ARKit.framework in Frameworks */,
 				1224B35B3EA290022DDE5733 /* RealityKit.framework in Frameworks */,
+				C6F961BEDA10D72C5A45319F /* AVFoundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				F10C35F1461C023AD8986E00 /* ARKit.framework */,
+				E77CAF4214DB289D61E60A7D /* AVFoundation.framework */,
 				2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */,
 			);
 			name = Frameworks;

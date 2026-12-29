@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import Combine
 import Foundation
 import RealityKit
@@ -23,6 +24,12 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     func start() async {
         machine.send(.start(arSupported: ARWorldTrackingConfiguration.isSupported))
         guard machine.state != .unsupported else { return }
+
+        let cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
+        if cameraStatus == .denied || cameraStatus == .restricted {
+            machine.send(.cameraAuthorization(granted: false))
+            return
+        }
 
         let arConfiguration = ARWorldTrackingConfiguration()
         arConfiguration.planeDetection = [.horizontal]
