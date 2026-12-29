@@ -255,13 +255,14 @@ final class ARSessionController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     private func cameraDisplayTransform(for frame: ARFrame) -> CGAffineTransform {
-        // TODO: delete once GitHub macOS runners ship Xcode 27
-        #if compiler(>=6.4)
-        let angle = session.viewRotationAngle ?? 90
-        return frame.displayTransform(viewRotationAngle: angle, viewportSize: viewSize)
-        #else
-        return frame.displayTransform(for: .portrait, viewportSize: viewSize)
-        #endif
+        // TODO: delete the compiler check once GitHub macOS runners ship Xcode 27
+#if compiler(>=6.4)
+if #available(iOS 27.0, *) {
+    let angle = session.viewRotationAngle ?? 90
+    return frame.displayTransform(viewRotationAngle: angle, viewportSize: viewSize)
+}
+#endif
+return frame.displayTransform(for: .portrait, viewportSize: viewSize)
     }
 
     func noteTrackingFrame() {
