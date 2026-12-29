@@ -114,6 +114,7 @@ public struct ShrimpQuat: Equatable, Sendable {
 public enum ShrimpPrimitive: Equatable, Sendable {
     case ellipsoid(SurfaceVec3)
     case cylinder(radius: Double, length: Double)
+    case ellipticalCylinder(radiusX: Double, radiusY: Double, length: Double)
 }
 
 public enum ShrimpPartRole: Equatable, Sendable {
@@ -129,19 +130,22 @@ public struct ShrimpPart: Equatable, Sendable {
     public var rotation: ShrimpQuat
     public var primitive: ShrimpPrimitive
     public var role: ShrimpPartRole
+    public var color: String?
 
     public init(
         name: String,
         center: SurfaceVec3,
         rotation: ShrimpQuat,
         primitive: ShrimpPrimitive,
-        role: ShrimpPartRole
+        role: ShrimpPartRole,
+        color: String? = nil
     ) {
         self.name = name
         self.center = center
         self.rotation = rotation
         self.primitive = primitive
         self.role = role
+        self.color = color
     }
 
     public var radius: Double {
@@ -150,6 +154,8 @@ public struct ShrimpPart: Equatable, Sendable {
             return max(radii.x, radii.y, radii.z)
         case .cylinder(let radius, let length):
             return max(radius, length * 0.5)
+        case .ellipticalCylinder(let radiusX, let radiusY, let length):
+            return max(radiusX, radiusY, length * 0.5)
         }
     }
 }
@@ -212,16 +218,32 @@ public struct ShrimpBody: Equatable, Sendable {
                 primitive: .ellipsoid(SurfaceVec3(x: length * 0.10 * taper, y: length * 0.08 * taper, z: length * 0.07)),
                 role: .body
             ))
-            for pattern in look.patterns where pattern.kind != .solid {
+            for (patternIndex, pattern) in look.patterns.enumerated() where pattern.kind != .solid {
                 if pattern.region == .front, segment > 1 { continue }
                 if pattern.region == .rear, segment < segments / 2 { continue }
+                if pattern.kind == .band {
+                    parts.append(ShrimpPart(
+                        name: "pattern-\(patternIndex)-band-\(segment)",
+                        center: SurfaceVec3(x: 0, y: max(y, length * 0.08 * taper), z: z),
+                        rotation: ShrimpQuat.axisAngle(axis: SurfaceVec3(x: 1, y: 0, z: 0), angle: .pi / 2),
+                        primitive: .ellipticalCylinder(
+                            radiusX: length * 0.10 * taper,
+                            radiusY: length * 0.08 * taper,
+                            length: length * 0.035
+                        ),
+                        role: .pattern,
+                        color: pattern.color
+                    ))
+                    continue
+                }
                 for side: Double in [-1, 1] {
                     parts.append(ShrimpPart(
-                        name: "pattern-\(segment)-\(side < 0 ? "left" : "right")",
-                        center: SurfaceVec3(x: side * length * 0.10, y: y, z: z),
+                        name: "pattern-\(patternIndex)-\(segment)-\(side < 0 ? "left" : "right")",
+                        center: SurfaceVec3(x: side * (length * 0.10 * taper - length * 0.02), y: y, z: z),
                         rotation: .identity,
                         primitive: .ellipsoid(SurfaceVec3(x: length * 0.02, y: length * 0.02, z: length * 0.04)),
-                        role: .pattern
+                        role: .pattern,
+                        color: pattern.color
                     ))
                 }
             }
@@ -290,16 +312,104 @@ public struct ShrimpBody: Equatable, Sendable {
     }
 
     public func worldPoints(feet: SurfaceVec3, orientation: ShrimpQuat) -> [SurfaceVec3] {
-        parts.flatMap { part -> [SurfaceVec3] in
-            let center = feet + orientation.rotate(part.center)
-            return supportOffsets(part).map { center + orientation.rotate(part.rotation.rotate($0)) }
+        let axes = [
+            SurfaceVec3(x: 1, y: 0, z: 0), SurfaceVec3(x: -1, y: 0, z: 0),
+            SurfaceVec3(x: 0, y: 1, z: 0), SurfaceVec3(x: 0, y: -1, z: 0),
+            SurfaceVec3(x: 0, y: 0, z: 1), SurfaceVec3(x: 0, y: 0, z: -1),
+        ]
+        return parts.flatMap { part in
+            axes.map { supportPoint(part: part, feet: feet, orientation: orientation, direction: $0) }
         }
     }
 
+    public func supportPoint(
+        part: ShrimpPart,
+        feet: SurfaceVec3,
+        orientation: ShrimpQuat,
+        direction: SurfaceVec3
+    ) -> SurfaceVec3 {
+        let center = feet + orientation.rotate(part.center)
+        let worldFromPart = orientation * part.rotation
+        let localDirection = conjugate(worldFromPart).rotate(direction.normalized())
+        let offset = localSupport(part, direction: localDirection)
+        return center + worldFromPart.rotate(offset)
+    }
+
+    private func conjugate(_ q: ShrimpQuat) -> ShrimpQuat {
+        ShrimpQuat(x: -q.x, y: -q.y, z: -q.z, w: q.w)
+    }
+
+    public func horizontalRadius() -> Double {
+        var radius = 0.0
+        let steps = 180
+        for step in 0..<steps {
+            let angle = Double(step) / Double(steps) * .pi * 2
+            let direction = SurfaceVec3(x: cos(angle), y: 0, z: sin(angle))
+            for part in parts {
+                let point = supportPoint(part: part, feet: .zero, orientation: .identity, direction: direction)
+                radius = max(radius, hypot(point.x, point.z))
+            }
+        }
+        return radius + 0.002
+    }
+
+    public func floorDeficit(surface: AquariumSurface, feet: SurfaceVec3, orientation: ShrimpQuat) -> Double {
+        clearancePoints(feet: feet, orientation: orientation).map { point in
+            surface.floorHeight(x: point.x, z: point.z) - point.y
+        }.max() ?? 0
+    }
+
     public func clearsSurface(_ surface: AquariumSurface, feet: SurfaceVec3, orientation: ShrimpQuat) -> Bool {
-        worldPoints(feet: feet, orientation: orientation).allSatisfy { point in
+        clearancePoints(feet: feet, orientation: orientation).allSatisfy { point in
             surface.penetration(point) <= 1e-6
-                && point.y + 1e-6 >= surface.floorHeight(x: point.x, z: point.z) - 0.005
+                && point.y + 1e-6 >= surface.floorHeight(x: point.x, z: point.z)
+        }
+    }
+
+    public func clearancePoints(feet: SurfaceVec3, orientation: ShrimpQuat) -> [SurfaceVec3] {
+        var directions = [
+            SurfaceVec3(x: 1, y: 0, z: 0), SurfaceVec3(x: -1, y: 0, z: 0),
+            SurfaceVec3(x: 0, y: 1, z: 0), SurfaceVec3(x: 0, y: -1, z: 0),
+            SurfaceVec3(x: 0, y: 0, z: 1), SurfaceVec3(x: 0, y: 0, z: -1),
+        ]
+        for step in 0..<12 {
+            let angle = Double(step) / 12 * .pi * 2
+            directions.append(SurfaceVec3(x: cos(angle), y: -1, z: sin(angle)).normalized())
+        }
+        return parts.flatMap { part in
+            directions.map { supportPoint(part: part, feet: feet, orientation: orientation, direction: $0) }
+        }
+    }
+
+    private func localSupport(_ part: ShrimpPart, direction: SurfaceVec3) -> SurfaceVec3 {
+        switch part.primitive {
+        case .ellipsoid(let radii):
+            let scaled = SurfaceVec3(
+                x: direction.x * radii.x,
+                y: direction.y * radii.y,
+                z: direction.z * radii.z
+            )
+            let length = scaled.length
+            guard length > 1e-12 else { return .zero }
+            return SurfaceVec3(
+                x: scaled.x * radii.x / length,
+                y: scaled.y * radii.y / length,
+                z: scaled.z * radii.z / length
+            )
+        case .cylinder(let radius, let length):
+            let radial = hypot(direction.x, direction.z)
+            let y = direction.y >= 0 ? length * 0.5 : -length * 0.5
+            guard radial > 1e-12 else { return SurfaceVec3(x: 0, y: y, z: 0) }
+            return SurfaceVec3(x: direction.x / radial * radius, y: y, z: direction.z / radial * radius)
+        case .ellipticalCylinder(let radiusX, let radiusY, let length):
+            let y = direction.y >= 0 ? length * 0.5 : -length * 0.5
+            let scaled = hypot(direction.x * radiusX, direction.z * radiusY)
+            guard scaled > 1e-12 else { return SurfaceVec3(x: 0, y: y, z: 0) }
+            return SurfaceVec3(
+                x: direction.x * radiusX * radiusX / scaled,
+                y: y,
+                z: direction.z * radiusY * radiusY / scaled
+            )
         }
     }
 
@@ -318,31 +428,8 @@ public struct ShrimpBody: Equatable, Sendable {
             return radii.z
         case .cylinder(_, let length):
             return length * 0.5
-        }
-    }
-
-    private func supportOffsets(_ part: ShrimpPart) -> [SurfaceVec3] {
-        switch part.primitive {
-        case .ellipsoid(let radii):
-            var points: [SurfaceVec3] = []
-            for x in [-1.0, 1.0] {
-                for y in [-1.0, 1.0] {
-                    for z in [-1.0, 1.0] {
-                        let dir = SurfaceVec3(x: x, y: y, z: z).normalized()
-                        points.append(SurfaceVec3(x: dir.x * radii.x, y: dir.y * radii.y, z: dir.z * radii.z))
-                    }
-                }
-            }
-            return points
-        case .cylinder(let radius, let length):
-            var points: [SurfaceVec3] = []
-            for end in [-length * 0.5, length * 0.5] {
-                for step in 0..<8 {
-                    let angle = Double(step) / 8 * .pi * 2
-                    points.append(SurfaceVec3(x: cos(angle) * radius, y: end, z: sin(angle) * radius))
-                }
-            }
-            return points
+        case .ellipticalCylinder(_, _, let length):
+            return length * 0.5
         }
     }
 }

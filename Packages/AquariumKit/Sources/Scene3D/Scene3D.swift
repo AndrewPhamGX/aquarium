@@ -30,37 +30,43 @@ public enum Scene3D {
             root.addChild(makeMoss(surface: surface))
         }
 
+        // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
         let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
-        var colonyCount = 0
-        var look = creatures.first ?? ShrimpLookCatalog.cherry
-        for item in tank.stock {
+        let species = tank.stock.filter { $0.count > 0 }.map(\.speciesId)
+        if Set(species).count > 1 {
+            print("Scene3D draws only the first stocked species.")
+        }
+        let firstSpecies = species.first
+        var looks: [Creature] = []
+        for item in tank.stock where item.speciesId == firstSpecies {
             guard item.count > 0, let creature = creaturesByID[item.speciesId] else {
                 continue
             }
-            look = creature
-            colonyCount += item.count
+            looks.append(contentsOf: Array(repeating: creature, count: item.count))
         }
-
-        let body = shrimpLook(look)
+        let lead = looks.first ?? ShrimpLookCatalog.cherry
+        let body = shrimpLook(lead)
         let colony = ShrimpColony(
-            count: colonyCount,
+            count: looks.count,
             tank: tank,
-            lengthIn: look.adultSizeIn,
-            locomotion: look.locomotion,
+            lengthIn: lead.adultSizeIn,
+            locomotion: lead.locomotion,
             moss: surface.moss,
             seed: UInt64.random(in: UInt64.min...UInt64.max),
             look: body
         )
         let meshes = ShrimpMeshes(look: body)
         var shrimpEntities: [Entity] = []
+        var partEntities: [[String: Entity]] = []
         for index in colony.poses.indices {
-            let shrimp = makeShrimp(look: look, meshes: meshes)
-            shrimp.name = "\(shrimpName)-\(index)"
-            apply(pose: colony.poses[index], to: shrimp, body: colony.body(for: colony.poses[index]))
-            root.addChild(shrimp)
-            shrimpEntities.append(shrimp)
+            let made = makeShrimp(look: lead, meshes: meshes)
+            made.entity.name = "\(shrimpName)-\(index)"
+            apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
+            root.addChild(made.entity)
+            shrimpEntities.append(made.entity)
+            partEntities.append(made.parts)
         }
-        root.components.set(CrawlComponent(colony: colony, look: look, shrimp: shrimpEntities))
+        root.components.set(CrawlComponent(colony: colony, looks: looks, shrimp: shrimpEntities, parts: partEntities))
         return root
     }
 
@@ -70,12 +76,12 @@ public enum Scene3D {
         crawl.colony.step(deltaTime: deltaTime)
         root.components.set(crawl)
         for (index, pose) in crawl.colony.poses.enumerated() where index < crawl.shrimp.count {
-            apply(pose: pose, to: crawl.shrimp[index], body: crawl.colony.body(for: pose))
+            apply(pose: pose, to: crawl.shrimp[index], body: crawl.colony.body(for: pose), parts: crawl.parts[index])
         }
     }
 
     @MainActor
-    private static func apply(pose: ShrimpPose, to shrimp: Entity, body: ShrimpBody) {
+    private static func apply(pose: ShrimpPose, to shrimp: Entity, body: ShrimpBody, parts: [String: Entity]) {
         shrimp.position = [
             Float(TankLayout.meters(fromInches: pose.x)),
             Float(TankLayout.meters(fromInches: pose.y)),
@@ -83,7 +89,7 @@ public enum Scene3D {
         ]
         shrimp.orientation = quat(pose.orientation)
         for part in body.parts {
-            guard let entity = shrimp.findEntity(named: part.name) else { continue }
+            guard let entity = parts[part.name] else { continue }
             entity.position = [
                 Float(TankLayout.meters(fromInches: part.center.x)),
                 Float(TankLayout.meters(fromInches: part.center.y)),
@@ -94,8 +100,9 @@ public enum Scene3D {
     }
 
     @MainActor
-    private static func makeShrimp(look: Creature, meshes: ShrimpMeshes) -> Entity {
+    private static func makeShrimp(look: Creature, meshes: ShrimpMeshes) -> (entity: Entity, parts: [String: Entity]) {
         let shrimp = Entity()
+        var parts: [String: Entity] = [:]
         let bodyLook = shrimpLook(look)
         let body = ShrimpBody.make(look: bodyLook, lengthIn: look.adultSizeIn, antennaAngle: 0, tailCurl: 0)
         for part in body.parts {
@@ -106,7 +113,7 @@ public enum Scene3D {
             case .fin:
                 material = meshes.finMaterial
             case .pattern:
-                material = meshes.patternMaterial(hex: bodyLook.patterns.first?.color ?? bodyLook.baseColor, translucency: bodyLook.translucency)
+                material = meshes.patternMaterial(hex: part.color ?? bodyLook.baseColor, translucency: bodyLook.translucency)
             case .body:
                 material = meshes.bodyMaterial
             }
@@ -126,6 +133,13 @@ public enum Scene3D {
                     Float(TankLayout.meters(fromInches: length) / 0.02),
                     Float(TankLayout.meters(fromInches: radius) / 0.01),
                 ]
+            case .ellipticalCylinder(let radiusX, let radiusY, let length):
+                entity = ModelEntity(mesh: meshes.cylinder, materials: [material])
+                entity.scale = [
+                    Float(TankLayout.meters(fromInches: radiusX) / 0.01),
+                    Float(TankLayout.meters(fromInches: length) / 0.02),
+                    Float(TankLayout.meters(fromInches: radiusY) / 0.01),
+                ]
             }
             entity.name = part.name
             entity.position = [
@@ -135,8 +149,9 @@ public enum Scene3D {
             ]
             entity.orientation = quat(part.rotation)
             shrimp.addChild(entity)
+            parts[part.name] = entity
         }
-        return shrimp
+        return (shrimp, parts)
     }
 
     private static func shrimpLook(_ creature: Creature) -> ShrimpLook {
@@ -320,6 +335,7 @@ private struct ShrimpMeshes {
 
 struct CrawlComponent: Component {
     var colony: ShrimpColony
-    var look: Creature
+    var looks: [Creature]
     var shrimp: [Entity]
+    var parts: [[String: Entity]]
 }

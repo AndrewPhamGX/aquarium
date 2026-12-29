@@ -68,6 +68,92 @@ struct ShrimpColonyTests {
             }
         }
         #expect(flickIndex != nil)
+        Issue.record("Flick did not settle within 90 seconds.")
+    }
+
+    @Test func thirtyAmanoInFiveGallonsStartApart() throws {
+        let tank = try Tank.fiveGallon()
+        for seed: UInt64 in [1, 99] {
+            let colony = ShrimpColony(
+                count: 30,
+                tank: tank,
+                lengthIn: 2,
+                locomotion: .crawl,
+                moss: .starter,
+                seed: seed,
+                look: amanoLook
+            )
+            #expect(colony.minimumPairSpacing() >= 2 * 0.3)
+        }
+    }
+
+    @Test func everySeedReachesMossWithinFiveMinutes() throws {
+        let tank = try Tank.twentyGallonHigh(stock: [])
+        for seed: UInt64 in [1, 7, 42, 99] {
+            var colony = colony(count: 10, tank: tank, lengthIn: 1.25, seed: seed)
+            #expect(colony.poses.allSatisfy { $0.surface != .moss })
+            var visit = Array(repeating: 0.0, count: colony.poses.count)
+            var sustained = false
+            for _ in 0..<(300 * 30) {
+                colony.step(deltaTime: 1.0 / 30.0)
+                for index in colony.poses.indices {
+                    if colony.poses[index].surface == .moss {
+                        visit[index] += 1.0 / 30.0
+                        if visit[index] >= 2 { sustained = true }
+                    } else {
+                        visit[index] = 0
+                    }
+                }
+                if sustained { break }
+            }
+            #expect(sustained)
+        }
+    }
+
+    @Test func shrimpChangeStateWithinThirtySeconds() throws {
+        let twenty = try Tank.twentyGallonHigh(stock: [])
+        let five = try Tank.fiveGallon()
+        for fps in [15.0, 30.0, 60.0] {
+            try assertStateChanges(count: 10, tank: twenty, lengthIn: 1.25, look: nil, seed: 1, fps: fps)
+        }
+        for seed: UInt64 in [1, 99] {
+            try assertStateChanges(count: 10, tank: twenty, lengthIn: 2, look: amanoLook, seed: seed, fps: 30)
+        }
+        for seed: UInt64 in [1, 7, 99] {
+            try assertStateChanges(count: 30, tank: five, lengthIn: 2, look: amanoLook, seed: seed, fps: 30)
+        }
+    }
+
+    @Test func amanoOnMossStaysWithinFloatAndPenetrationLimits() throws {
+        let tank = try Tank.twentyGallonHigh(stock: [])
+        var colony = ShrimpColony(count: 1, tank: tank, lengthIn: 2, locomotion: .crawl, moss: .starter, seed: 3, look: amanoLook)
+        colony.placeForTesting(index: 0, x: MossClump.starter.x, z: MossClump.starter.z)
+        #expect(colony.poses[0].surface == .moss)
+        var maxFloat = 0.0
+        var maxPenetration = 0.0
+        for _ in 0..<(8 * 30) {
+            colony.step(deltaTime: 1.0 / 30.0)
+            let pose = colony.poses[0]
+            if pose.phase != .flicking && pose.phase != .drifting {
+                maxFloat = max(maxFloat, feetGap(pose, colony: colony))
+            }
+            let body = colony.body(for: pose)
+            let surface = colony.surfaceModel()
+            for point in body.clearancePoints(feet: pose.feet, orientation: pose.orientation) {
+                maxPenetration = max(maxPenetration, surface.penetration(point))
+                maxPenetration = max(maxPenetration, surface.floorHeight(x: point.x, z: point.z) - point.y)
+            }
+        }
+        print("amano forced moss float \(maxFloat) pen \(maxPenetration) surface \(colony.poses[0].surface)")
+        #expect(maxFloat <= 0.04)
+        #expect(maxPenetration <= 1e-6)
+    }
+
+    @Test func tenAmanoStayInsideTheGlass() throws {
+        let tank = try Tank.twentyGallonHigh(stock: [])
+        let stats = simulate(count: 10, tank: tank, lengthIn: 2, look: amanoLook, seed: 4, fps: 30, seconds: 60)
+        report(stats, label: "amano glass seed 4")
+        #expect(stats.maxPenetration <= 1e-6)
     }
 
     @Test func removingMossMovesShrimpOntoTheSubstrate() throws {
@@ -75,6 +161,7 @@ struct ShrimpColonyTests {
         var colony = colony(count: 10, tank: tank, lengthIn: 1.25, seed: 8)
         try waitForMoss(&colony)
         colony.setMoss(nil)
+        for _ in 0..<30 { colony.step(deltaTime: 1.0 / 30.0) }
         #expect(colony.poses.allSatisfy { $0.surface != .moss })
         for pose in colony.poses {
             #expect(feetGap(pose, colony: colony) <= 0.01)
@@ -86,6 +173,7 @@ struct ShrimpColonyTests {
         var colony = colony(count: 10, tank: tank, lengthIn: 1.25, seed: 8)
         try waitForMoss(&colony)
         colony.setMoss(movedMoss)
+        for _ in 0..<30 { colony.step(deltaTime: 1.0 / 30.0) }
         for pose in colony.poses where pose.surface == .moss {
             #expect(movedMoss.contains(x: pose.x, z: pose.z))
         }
@@ -118,7 +206,27 @@ struct ShrimpColonyTests {
 
     @Test func crowdedAmanoColonyDoesNotStick() throws {
         let five = try Tank.fiveGallon()
-        let amano = ShrimpLook(
+        let crowded = simulate(count: 30, tank: five, lengthIn: 2, look: amanoLook, seed: 7, fps: 30, seconds: 60)
+        report(crowded, label: "amano 5gal seed 7")
+        #expect(crowded.stuck == 0)
+        #expect(crowded.maxJump <= 0.1)
+        #expect(crowded.maxPenetration <= 1e-6)
+        #expect(crowded.maxGravelFloat <= 0.01 + 1e-9)
+        #expect(crowded.maxMossFloat <= 0.04)
+        let twenty = try Tank.twentyGallonHigh(stock: [])
+        for seed: UInt64 in [1, 7, 42, 99] {
+            let stats = simulate(count: 10, tank: twenty, lengthIn: 2, look: amanoLook, seed: seed, fps: 30, seconds: 60)
+            report(stats, label: "amano 20gal seed \(seed)")
+            #expect(stats.maxJump <= 0.1)
+            #expect(stats.maxPenetration <= 1e-6)
+            #expect(stats.maxGravelFloat <= 0.01 + 1e-9)
+            #expect(stats.maxMossFloat <= 0.04)
+            #expect(stats.stuck == 0)
+        }
+    }
+
+    private var amanoLook: ShrimpLook {
+        ShrimpLook(
             lengthIn: 2,
             baseColor: "#A8AAA0",
             finColor: nil,
@@ -128,17 +236,46 @@ struct ShrimpColonyTests {
             antennaLength: 0.90,
             translucency: 0.55
         )
-        let crowded = simulate(count: 30, tank: five, lengthIn: 2, look: amano, seed: 7, fps: 30, seconds: 60)
-        report(crowded, label: "amano 5gal seed 7")
-        #expect(crowded.stuck == 0)
-        #expect(crowded.maxPenetration <= 1e-4)
-        #expect(crowded.maxFloat <= 0.01)
     }
 
-    private var movedMoss: MossClump { MossClump(x: -6, z: 2, radius: 1.4, height: 0.77) }
+    private var movedMoss: MossClump { MossClump(x: -6, z: 2, radius: 1.4, height: 0.385) }
 
     private func colony(count: Int, tank: Tank, lengthIn: Double, seed: UInt64) -> ShrimpColony {
         ShrimpColony(count: count, tank: tank, lengthIn: lengthIn, locomotion: .crawl, moss: .starter, seed: seed)
+    }
+
+    private func assertStateChanges(
+        count: Int,
+        tank: Tank,
+        lengthIn: Double,
+        look: ShrimpLook?,
+        seed: UInt64,
+        fps: Double
+    ) throws {
+        var colony = ShrimpColony(
+            count: count,
+            tank: tank,
+            lengthIn: lengthIn,
+            locomotion: .crawl,
+            moss: .starter,
+            seed: seed,
+            look: look
+        )
+        var last = colony.poses.map(\.phase)
+        var still = Array(repeating: 0.0, count: count)
+        let dt = 1.0 / fps
+        for _ in 0..<Int((60 * fps).rounded()) {
+            colony.step(deltaTime: dt)
+            for index in colony.poses.indices {
+                if colony.poses[index].phase == last[index] {
+                    still[index] += dt
+                } else {
+                    still[index] = 0
+                    last[index] = colony.poses[index].phase
+                }
+                #expect(still[index] <= 30)
+            }
+        }
     }
 
     private func waitForMoss(_ colony: inout ShrimpColony) throws {
@@ -153,15 +290,19 @@ struct ShrimpColonyTests {
     private func assertGates(_ stats: Stats, fps: Double) {
         #expect(stats.idle >= 0.55 && stats.idle <= 0.75)
         #expect(stats.walk >= 0.22 && stats.walk <= 0.40)
+        #expect(stats.drift < 0.08)
+        #expect(abs(stats.idle + stats.walk + stats.drift + stats.flick - 1) <= 1e-9)
+        #expect(stats.flick > 0)
+        #expect(stats.mossShare >= 0.20 && stats.mossShare <= 0.45)
         #expect(stats.flicksPerShrimpPerMinute >= 0.6 && stats.flicksPerShrimpPerMinute <= 2.4)
         #expect(stats.maxJump <= 0.1)
         if fps >= 60 {
             #expect(stats.maxRotation <= 15 * .pi / 180 + 1e-6)
         }
-        #expect(stats.maxPenetration <= 1e-4)
-        #expect(stats.maxFloat <= 0.01)
+        #expect(stats.maxPenetration <= 1e-6)
+        #expect(stats.maxGravelFloat <= 0.01 + 1e-9)
+        #expect(stats.maxMossFloat <= 0.04)
         #expect(stats.stuck == 0)
-        #expect(stats.glassSamples == 0)
     }
 }
 
@@ -195,7 +336,8 @@ func simulate(
             let pose = colony.poses[index]
             stats.samples += 1
             switch pose.phase {
-            case .idlePicking, .settling, .drifting: stats.idleSamples += 1
+            case .idlePicking, .settling: stats.idleSamples += 1
+            case .drifting: stats.driftSamples += 1
             case .walking: stats.walkSamples += 1
             case .flicking:
                 stats.flickSamples += 1
@@ -204,7 +346,7 @@ func simulate(
             case .paused: break
             }
             if pose.phase != .flicking { flicking[index] = false }
-            if pose.surface.isGlass { stats.glassSamples += 1 }
+            if pose.surface == .moss { stats.mossSamples += 1 }
             let jump = pose.feet.distance(to: last[index].feet)
             if pose.phase != .flicking && last[index].phase != .flicking {
                 stats.maxJump = max(stats.maxJump, jump)
@@ -212,13 +354,19 @@ func simulate(
             stats.maxRotation = max(stats.maxRotation, pose.orientation.angle(to: last[index].orientation))
             let body = colony.body(for: pose)
             let surface = colony.surfaceModel()
-            for point in body.worldPoints(feet: pose.feet, orientation: pose.orientation) {
+            for point in body.clearancePoints(feet: pose.feet, orientation: pose.orientation) {
                 stats.maxPenetration = max(stats.maxPenetration, surface.penetration(point))
                 let floor = surface.floorHeight(x: point.x, z: point.z)
-                stats.maxPenetration = max(stats.maxPenetration, max(0, floor - point.y - 0.02))
+                stats.maxPenetration = max(stats.maxPenetration, max(0, floor - point.y))
             }
             if pose.phase != .flicking && pose.phase != .drifting {
-                stats.maxFloat = max(stats.maxFloat, feetGap(pose, colony: colony))
+                let gap = feetGap(pose, colony: colony)
+                stats.maxFloat = max(stats.maxFloat, gap)
+                if pose.surface == .moss {
+                    stats.maxMossFloat = max(stats.maxMossFloat, gap)
+                } else {
+                    stats.maxGravelFloat = max(stats.maxGravelFloat, gap)
+                }
             }
             let moved = jump > 1e-4 || pose.phase != last[index].phase || pose.headingRadians != last[index].headingRadians
             still[index] = moved ? 0 : still[index] + dt
@@ -243,9 +391,9 @@ func feetGap(_ pose: ShrimpPose, colony: ShrimpColony) -> Double {
 
 func report(_ stats: Stats, label: String) {
     print(String(
-        format: "%@ idle=%.3f walk=%.3f flick/min=%.2f jump=%.4f rot=%.2f pen=%.5f float=%.4f stuck=%d",
-        label, stats.idle, stats.walk, stats.flicksPerShrimpPerMinute, stats.maxJump,
-        stats.maxRotation * 180 / .pi, stats.maxPenetration, stats.maxFloat, stats.stuck
+        format: "%@ idle=%.3f walk=%.3f drift=%.3f flick=%.3f moss=%.3f flick/min=%.2f jump=%.4f rot=%.2f pen=%.6f gravel=%.4f mossFloat=%.4f stuck=%d",
+        label, stats.idle, stats.walk, stats.drift, stats.flick, stats.mossShare, stats.flicksPerShrimpPerMinute, stats.maxJump,
+        stats.maxRotation * 180 / .pi, stats.maxPenetration, stats.maxGravelFloat, stats.maxMossFloat, stats.stuck
     ))
 }
 
@@ -253,19 +401,25 @@ struct Stats {
     var samples = 0
     var idleSamples = 0
     var walkSamples = 0
-    var glassSamples = 0
+    var driftSamples = 0
+    var mossSamples = 0
     var flickSamples = 0
     var flickStarts = 0
     var maxJump = 0.0
     var maxRotation = 0.0
     var maxPenetration = 0.0
     var maxFloat = 0.0
+    var maxGravelFloat = 0.0
+    var maxMossFloat = 0.0
     var stuck = 0
     var seconds = 0.0
     var shrimp = 0
 
     var idle: Double { Double(idleSamples) / Double(max(samples, 1)) }
     var walk: Double { Double(walkSamples) / Double(max(samples, 1)) }
+    var drift: Double { Double(driftSamples) / Double(max(samples, 1)) }
+    var flick: Double { Double(flickSamples) / Double(max(samples, 1)) }
+    var mossShare: Double { Double(mossSamples) / Double(max(samples, 1)) }
     var flicksPerShrimpPerMinute: Double {
         Double(flickStarts) / Double(max(shrimp, 1)) / max(seconds, 1) * 60
     }

@@ -62,17 +62,6 @@ public enum GlassWall: String, Equatable, Sendable, CaseIterable {
 public enum CrawlSurface: Equatable, Sendable {
     case substrate
     case moss
-    case glass(GlassWall)
-
-    public var isGlass: Bool {
-        if case .glass = self { return true }
-        return false
-    }
-
-    public var glassWall: GlassWall? {
-        if case .glass(let wall) = self { return wall }
-        return nil
-    }
 }
 
 public struct MossClump: Equatable, Sendable {
@@ -88,7 +77,7 @@ public struct MossClump: Equatable, Sendable {
         self.height = height
     }
 
-    public static let starter = MossClump(x: 4, z: 0, radius: 2.2, height: 0.77)
+    public static let starter = MossClump(x: 4, z: 0, radius: 2.2, height: 0.385)
 
     public func radialDistance(x px: Double, z pz: Double) -> Double {
         let dx = px - x
@@ -170,7 +159,7 @@ public struct AquariumSurface: Sendable {
     }
 
     public func floorSurface(x: Double, z: Double) -> CrawlSurface {
-        if let moss, moss.contains(x: x, z: z), moss.domeHeight(x: x, z: z) > 0.01 {
+        if let moss, moss.contains(x: x, z: z) {
             return .moss
         }
         return .substrate
@@ -184,42 +173,6 @@ public struct AquariumSurface: Sendable {
         )
     }
 
-    public func glassX(_ wall: GlassWall) -> Double {
-        switch wall {
-        case .right: return innerHalfLength
-        case .left: return -innerHalfLength
-        case .front, .back: return 0
-        }
-    }
-
-    public func glassZ(_ wall: GlassWall) -> Double {
-        switch wall {
-        case .front: return innerHalfWidth
-        case .back: return -innerHalfWidth
-        case .left, .right: return 0
-        }
-    }
-
-    public func glassNormal(_ wall: GlassWall) -> SurfaceVec3 {
-        switch wall {
-        case .right: return SurfaceVec3(x: -1, y: 0, z: 0)
-        case .left: return SurfaceVec3(x: 1, y: 0, z: 0)
-        case .front: return SurfaceVec3(x: 0, y: 0, z: -1)
-        case .back: return SurfaceVec3(x: 0, y: 0, z: 1)
-        }
-    }
-
-    public func glassSample(wall: GlassWall, along: Double, y: Double) -> SurfaceSample {
-        let point: SurfaceVec3
-        switch wall {
-        case .right, .left:
-            point = SurfaceVec3(x: glassX(wall), y: y, z: along)
-        case .front, .back:
-            point = SurfaceVec3(x: along, y: y, z: glassZ(wall))
-        }
-        return SurfaceSample(point: point, normal: glassNormal(wall), surface: .glass(wall))
-    }
-
     public func nearestWall(x: Double, z: Double) -> (wall: GlassWall, distance: Double) {
         let candidates: [(GlassWall, Double)] = [
             (.right, innerHalfLength - x),
@@ -228,29 +181,6 @@ public struct AquariumSurface: Sendable {
             (.back, z + innerHalfWidth),
         ]
         return candidates.min(by: { $0.1 < $1.1 }).map { ($0.0, $0.1) } ?? (.right, 0)
-    }
-
-    public func distanceToWall(_ wall: GlassWall, x: Double, z: Double) -> Double {
-        switch wall {
-        case .right: return innerHalfLength - x
-        case .left: return x + innerHalfLength
-        case .front: return innerHalfWidth - z
-        case .back: return z + innerHalfWidth
-        }
-    }
-
-    public func alongWall(_ wall: GlassWall, x: Double, z: Double) -> Double {
-        switch wall {
-        case .left, .right: return z
-        case .front, .back: return x
-        }
-    }
-
-    public func containsInner(_ point: SurfaceVec3, epsilon: Double = 0) -> Bool {
-        abs(point.x) <= innerHalfLength + epsilon
-            && abs(point.z) <= innerHalfWidth + epsilon
-            && point.y >= innerMinY - epsilon
-            && point.y <= innerMaxY + epsilon
     }
 
     public func penetration(_ point: SurfaceVec3) -> Double {
