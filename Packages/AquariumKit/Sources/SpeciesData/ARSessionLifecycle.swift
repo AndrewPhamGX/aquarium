@@ -63,6 +63,8 @@ public final class ARSessionCoordinator {
         generation += 1
         desired = .stopped
         driver.pauseNow()
+        machine = ARPlacementMachine()
+        publish()
         enqueue(.stop(generation))
     }
 
@@ -117,7 +119,12 @@ public final class ARSessionCoordinator {
         }
 
         let outcome = await driver.run()
-        guard commandGeneration == generation, desired == .running else { return }
+        guard commandGeneration == generation, desired == .running else {
+            if desired != .running {
+                driver.pauseNow()
+            }
+            return
+        }
 
         switch outcome {
         case .running:
