@@ -36,7 +36,9 @@ struct ContentView: View {
                 case .virtual:
                     VirtualTankView(tank: tank, species: species)
                 case .ar:
-                    Text("AR view arrives in the next unit.")
+                    ARTankView(tank: tank, species: species) {
+                        mode = .virtual
+                    }
                 }
             }
             .navigationTitle("Aquarium Planner")

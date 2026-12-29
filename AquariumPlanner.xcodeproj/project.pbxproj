@@ -9,24 +9,32 @@
 /* Begin PBXBuildFile section */
 		01FF16C81BB63E2FE72C4DE5 /* CreditsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B28102BAB275F48D6156D4B5 /* CreditsView.swift */; };
 		05726DBAD72E6F3D6E055729 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 413AF1079DE462C7B838BF85 /* ContentView.swift */; };
+		1224B35B3EA290022DDE5733 /* RealityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */; };
 		1D1B3DA8D43731991CEA80F5 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00CAD883AC254AF48506B8BB /* Preview Assets.xcassets */; };
 		3FFF2F9DF0799E1D2DB9E59E /* SpeciesData in Frameworks */ = {isa = PBXBuildFile; productRef = 2D557D1BB7A0F96D6E10B63A /* SpeciesData */; };
+		4F368E611F16F45477BE51B0 /* ARSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */; };
+		89562B177AECDFF75645583D /* ARKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10C35F1461C023AD8986E00 /* ARKit.framework */; };
 		8E9EC28B2F50F23330F5906B /* AquariumPlannerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77969FBA14A2D8B13EC67641 /* AquariumPlannerApp.swift */; };
 		91A4BF99D48D484682FA8CC4 /* Scene3D in Frameworks */ = {isa = PBXBuildFile; productRef = 9936CF5E7CF2B965E0D9BF2C /* Scene3D */; };
 		A26EC3D5643E35D35CFA3060 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3384FF2ABC0723005E7001E4 /* Assets.xcassets */; };
+		B7E282E6BA3656A28046DC20 /* ARTankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B2F290E286A18139CFC2ED8 /* ARTankView.swift */; };
 		F1D9C633C0A256A8256CA3D2 /* VirtualTankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC32A2E0138928BD340F730 /* VirtualTankView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		00CAD883AC254AF48506B8BB /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		0BEF1B26A1305CCFC216A35F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = RealityKit.framework; path = System/Library/Frameworks/RealityKit.framework; sourceTree = SDKROOT; };
 		3384FF2ABC0723005E7001E4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		413AF1079DE462C7B838BF85 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		4B2F290E286A18139CFC2ED8 /* ARTankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARTankView.swift; sourceTree = "<group>"; };
 		52A18457F9B9AD50015324B9 /* AquariumKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AquariumKit; path = Packages/AquariumKit; sourceTree = SOURCE_ROOT; };
 		6AC32A2E0138928BD340F730 /* VirtualTankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualTankView.swift; sourceTree = "<group>"; };
 		77969FBA14A2D8B13EC67641 /* AquariumPlannerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumPlannerApp.swift; sourceTree = "<group>"; };
 		A7A9BBCD4A97E4FCFCBC781E /* AquariumPlanner.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AquariumPlanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B28102BAB275F48D6156D4B5 /* CreditsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreditsView.swift; sourceTree = "<group>"; };
+		F10C35F1461C023AD8986E00 /* ARKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ARKit.framework; path = System/Library/Frameworks/ARKit.framework; sourceTree = SDKROOT; };
+		F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARSessionController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,6 +44,8 @@
 			files = (
 				3FFF2F9DF0799E1D2DB9E59E /* SpeciesData in Frameworks */,
 				91A4BF99D48D484682FA8CC4 /* Scene3D in Frameworks */,
+				89562B177AECDFF75645583D /* ARKit.framework in Frameworks */,
+				1224B35B3EA290022DDE5733 /* RealityKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -47,6 +57,7 @@
 			children = (
 				9E5548BFF60A1CED4AA0771E /* AquariumPlanner */,
 				8C615FCFF4F6E87A683975AC /* Packages */,
+				F0D7F1B2486EC7D0AAA69BA2 /* Frameworks */,
 				F8FE3C4618D244EE9C7B221B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -82,11 +93,21 @@
 				3384FF2ABC0723005E7001E4 /* Assets.xcassets */,
 				413AF1079DE462C7B838BF85 /* ContentView.swift */,
 				0BEF1B26A1305CCFC216A35F /* Info.plist */,
+				E89CCF55DEACF70B22160682 /* AR */,
 				2E53F78BA4CE022AF86D0315 /* Credits */,
 				EE6D98FA186011446D680ACF /* Preview Content */,
 				18362D3557519405F346F2E9 /* TankBuilder */,
 			);
 			path = AquariumPlanner;
+			sourceTree = "<group>";
+		};
+		E89CCF55DEACF70B22160682 /* AR */ = {
+			isa = PBXGroup;
+			children = (
+				F31371525DCF60A7DDE1F4CC /* ARSessionController.swift */,
+				4B2F290E286A18139CFC2ED8 /* ARTankView.swift */,
+			);
+			path = AR;
 			sourceTree = "<group>";
 		};
 		EE6D98FA186011446D680ACF /* Preview Content */ = {
@@ -95,6 +116,15 @@
 				00CAD883AC254AF48506B8BB /* Preview Assets.xcassets */,
 			);
 			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		F0D7F1B2486EC7D0AAA69BA2 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				F10C35F1461C023AD8986E00 /* ARKit.framework */,
+				2E0EB30ACA0E8A377C6BDAB7 /* RealityKit.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		F8FE3C4618D244EE9C7B221B /* Products */ = {
@@ -183,6 +213,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4F368E611F16F45477BE51B0 /* ARSessionController.swift in Sources */,
+				B7E282E6BA3656A28046DC20 /* ARTankView.swift in Sources */,
 				8E9EC28B2F50F23330F5906B /* AquariumPlannerApp.swift in Sources */,
 				05726DBAD72E6F3D6E055729 /* ContentView.swift in Sources */,
 				01FF16C81BB63E2FE72C4DE5 /* CreditsView.swift in Sources */,

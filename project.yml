@@ -26,6 +26,8 @@ targets:
         product: SpeciesData
       - package: AquariumKit
         product: Scene3D
+      - sdk: ARKit.framework
+      - sdk: RealityKit.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.andrewphamgx.AquariumPlanner
