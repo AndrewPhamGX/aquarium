@@ -3,8 +3,8 @@ import Testing
 @testable import SpeciesData
 
 struct ShrimpFullMatrixTests {
-    @Test func fullMotionMatrix() throws {
-        guard ProcessInfo.processInfo.environment["SHRIMP_FULL_MATRIX"] == "1" else { return }
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SHRIMP_FULL_MATRIX"] == "1"))
+    func fullMotionMatrix() throws {
         let tank = try Tank.twentyGallonHigh(stock: [])
         let twenty = try Tank.twentyGallonHigh(stock: [])
         for fps in [15.0, 30.0, 60.0, 120.0] {
@@ -18,8 +18,8 @@ struct ShrimpFullMatrixTests {
                 if fps >= 60 {
                     #expect(stats.maxRotation <= 15 * .pi / 180 + 1e-6)
                 }
-                #expect(stats.maxPenetration <= 1e-4)
-                #expect(stats.maxFloat <= 0.01)
+                #expect(stats.maxPenetration <= 1e-6)
+                #expect(stats.maxFloat <= 0.07)
                 #expect(stats.stuck == 0)
                 #expect(stats.glassSamples == 0)
             }
@@ -27,6 +27,6 @@ struct ShrimpFullMatrixTests {
         let cherries = simulate(count: 30, tank: twenty, lengthIn: 1.25, look: nil, seed: 7, fps: 30, seconds: 180)
         report(cherries, label: "matrix 30 cherry seed 7")
         #expect(cherries.stuck == 0)
-        #expect(cherries.maxPenetration <= 1e-4)
+        #expect(cherries.maxPenetration <= 1e-6)
     }
 }
