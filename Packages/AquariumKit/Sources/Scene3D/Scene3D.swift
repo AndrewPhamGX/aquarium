@@ -67,7 +67,7 @@ public enum Scene3D {
             )
             apply(pose: pose, to: child, tank: swim.tank)
             if let tail = child.findEntity(named: "tail") {
-                let wag = Float(sin(swim.elapsed * 10) * 0.45)
+                let wag = Float(sin(swim.elapsed * 10) * PlaceholderFishGeometry.tailWagRadians)
                 tail.orientation = simd_quatf(angle: wag, axis: [0, 1, 0])
             }
         }
@@ -166,8 +166,8 @@ public enum Scene3D {
     @MainActor
     private static func makeFish(lengthIn: Double) -> Entity {
         let length = Float(TankLayout.meters(fromInches: lengthIn))
-        let width = length * Float(FishSwimPath.bodyWidthFactor)
-        let height = length * Float(FishSwimPath.bodyHeightFactor)
+        let width = length * Float(PlaceholderFishGeometry.bodyWidthFactor)
+        let height = length * Float(PlaceholderFishGeometry.bodyHeightFactor)
 
         let fish = Entity()
         fish.name = fishName
@@ -177,7 +177,7 @@ public enum Scene3D {
             materials: [fishMaterial()]
         )
         body.name = "body"
-        body.scale = [width, height, length * 0.72]
+        body.scale = [width, height, length * Float(PlaceholderFishGeometry.bodyLengthFactor)]
         fish.addChild(body)
 
         let tail = ModelEntity(
@@ -185,17 +185,25 @@ public enum Scene3D {
             materials: [fishMaterial()]
         )
         tail.name = "tail"
-        tail.scale = [width * 0.15, height * 0.7, length * 0.28]
-        tail.position = [0, 0, -length * 0.42]
+        tail.scale = [
+            width * Float(PlaceholderFishGeometry.tailWidthFactor),
+            height * Float(PlaceholderFishGeometry.tailHeightFactor),
+            length * Float(PlaceholderFishGeometry.tailLengthFactor),
+        ]
+        tail.position = [0, 0, -length * Float(PlaceholderFishGeometry.tailOffsetFactor)]
         fish.addChild(tail)
 
-        let eyeOffsetX = width * 0.28
+        let eyeOffsetX = width * Float(PlaceholderFishGeometry.eyeOffsetXFactor)
         for sign: Float in [-1, 1] {
             let eye = ModelEntity(
-                mesh: .generateSphere(radius: length * 0.04),
+                mesh: .generateSphere(radius: length * Float(PlaceholderFishGeometry.eyeRadiusFactor)),
                 materials: [eyeMaterial()]
             )
-            eye.position = [sign * eyeOffsetX, height * 0.12, length * 0.22]
+            eye.position = [
+                sign * eyeOffsetX,
+                height * Float(PlaceholderFishGeometry.eyeOffsetYFactor),
+                length * Float(PlaceholderFishGeometry.eyeOffsetZFactor),
+            ]
             fish.addChild(eye)
         }
 

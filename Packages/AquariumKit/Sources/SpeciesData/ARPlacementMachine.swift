@@ -11,7 +11,6 @@ public enum ARPlacementEvent: Equatable, Sendable {
     case start(arSupported: Bool)
     case cameraAuthorization(granted: Bool)
     case planeDetected
-    case planeLost
     case tapPlace
     case reposition
     case reset
@@ -40,6 +39,10 @@ public struct ARPlacementMachine: Equatable, Sendable {
         state == .placed || (state == .trackingInterrupted && stateBeforeInterruption == .placed)
     }
 
+    public var canAdjustPlacement: Bool {
+        showsTank
+    }
+
     public mutating func send(_ event: ARPlacementEvent) {
         switch event {
         case .start(let arSupported):
@@ -58,11 +61,8 @@ public struct ARPlacementMachine: Equatable, Sendable {
         case .planeDetected:
             if state == .searchingForSurface {
                 state = .surfaceFound
-            }
-
-        case .planeLost:
-            if state == .surfaceFound {
-                state = .searchingForSurface
+            } else if state == .trackingInterrupted, stateBeforeInterruption == .searchingForSurface {
+                stateBeforeInterruption = .surfaceFound
             }
 
         case .tapPlace:
@@ -70,14 +70,13 @@ public struct ARPlacementMachine: Equatable, Sendable {
                 state = .placed
             }
 
-        case .reposition:
-            if state == .placed {
-                state = .surfaceFound
-            }
-
-        case .reset:
-            if state == .placed {
-                state = .surfaceFound
+        case .reposition, .reset:
+            if showsTank {
+                if state == .trackingInterrupted {
+                    stateBeforeInterruption = .surfaceFound
+                } else {
+                    state = .surfaceFound
+                }
             }
 
         case .trackingInterrupted:
@@ -94,6 +93,34 @@ public struct ARPlacementMachine: Equatable, Sendable {
                 state = stateBeforeInterruption ?? .searchingForSurface
                 stateBeforeInterruption = nil
             }
+        }
+    }
+}
+
+public enum ARCameraTrackingSample: Equatable, Sendable {
+    case notAvailable
+    case initializing
+    case relocalizing
+    case excessiveMotion
+    case insufficientFeatures
+    case limitedUnknown
+    case normal
+}
+
+public struct ARTrackingMonitor: Equatable, Sendable {
+    public private(set) var hasAcquiredNormalTracking = false
+
+    public init() {}
+
+    public mutating func event(for sample: ARCameraTrackingSample) -> ARPlacementEvent? {
+        switch sample {
+        case .normal:
+            hasAcquiredNormalTracking = true
+            return .trackingRecovered
+        case .notAvailable, .initializing:
+            return hasAcquiredNormalTracking ? .trackingInterrupted : nil
+        case .relocalizing, .excessiveMotion, .insufficientFeatures, .limitedUnknown:
+            return .trackingInterrupted
         }
     }
 }

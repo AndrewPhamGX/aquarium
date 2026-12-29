@@ -44,9 +44,6 @@ public struct FishPose: Equatable, Sendable {
 }
 
 public enum FishSwimPath {
-    public static let bodyWidthFactor = 0.28
-    public static let bodyHeightFactor = 0.45
-
     public static func pose(at time: TimeInterval, tank: Tank, fishLengthIn: Double) -> FishPose {
         let bounds = swimCenterBounds(tank: tank, fishLengthIn: fishLengthIn)
         let period = 12.0
@@ -61,13 +58,12 @@ public enum FishSwimPath {
     }
 
     public static func bodyFitsInsideGlass(pose: FishPose, tank: Tank, fishLengthIn: Double) -> Bool {
-        let halfLength = fishLengthIn / 2
-        let halfWidth = fishLengthIn * bodyWidthFactor / 2
-        let halfHeight = fishLengthIn * bodyHeightFactor / 2
+        let extents = PlaceholderFishGeometry.localExtents(fishLengthIn: fishLengthIn)
+        let halfLength = max(extents.front, extents.rear)
         let dirX = sin(pose.headingRadians)
         let dirZ = cos(pose.headingRadians)
-        let extentX = abs(dirX) * halfLength + abs(dirZ) * halfWidth
-        let extentZ = abs(dirZ) * halfLength + abs(dirX) * halfWidth
+        let extentX = abs(dirX) * halfLength + abs(dirZ) * extents.halfWidth
+        let extentZ = abs(dirZ) * halfLength + abs(dirX) * extents.halfWidth
         let glass = TankLayout.glassThicknessIn
         let minX = -tank.lengthIn / 2 + glass
         let maxX = tank.lengthIn / 2 - glass
@@ -79,8 +75,8 @@ public enum FishSwimPath {
             && pose.x + extentX <= maxX
             && pose.z - extentZ >= minZ
             && pose.z + extentZ <= maxZ
-            && pose.y - halfHeight >= minY
-            && pose.y + halfHeight <= maxY
+            && pose.y - extents.halfHeight >= minY
+            && pose.y + extents.halfHeight <= maxY
     }
 
     private static func swimCenterBounds(
@@ -88,14 +84,12 @@ public enum FishSwimPath {
         fishLengthIn: Double
     ) -> (centerX: Double, centerZ: Double, centerY: Double, radiusX: Double, radiusZ: Double, radiusY: Double) {
         let glass = TankLayout.glassThicknessIn
-        let halfLength = fishLengthIn / 2
-        let halfWidth = fishLengthIn * bodyWidthFactor / 2
-        let halfHeight = fishLengthIn * bodyHeightFactor / 2
+        let extents = PlaceholderFishGeometry.localExtents(fishLengthIn: fishLengthIn)
         let margin = 0.15
-        let maxExtent = max(halfLength, halfWidth) + margin
+        let maxExtent = max(extents.front, extents.rear, extents.halfWidth) + margin
         let radiusX = max(0, tank.lengthIn / 2 - glass - maxExtent)
         let radiusZ = max(0, tank.widthIn / 2 - glass - maxExtent)
-        let usableHeight = tank.heightIn - 2 * glass - 2 * halfHeight - 2 * margin
+        let usableHeight = tank.heightIn - 2 * glass - 2 * extents.halfHeight - 2 * margin
         let radiusY = max(0, usableHeight / 4)
         let centerY = tank.heightIn / 2
         return (0, 0, centerY, radiusX, radiusZ, radiusY)

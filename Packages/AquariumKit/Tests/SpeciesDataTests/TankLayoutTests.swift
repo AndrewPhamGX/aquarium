@@ -19,6 +19,12 @@ struct TankLayoutTests {
         #expect(abs(bounds.height - 0.4064) / 0.4064 < 0.01)
     }
 
+    @Test func placeholderFishRenderedRearExtentMatchesTailGeometry() {
+        let extents = PlaceholderFishGeometry.localExtents(fishLengthIn: 3.0)
+        #expect(abs(extents.rear - 1.68) < 1e-12)
+        #expect(extents.rear > 1.5)
+    }
+
     @Test func placeholderFishPathStaysInsideGlassForSixtySeconds() throws {
         let tank = try Tank.twentyGallonHigh()
         let fishLengthIn = 3.0
