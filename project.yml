@@ -6,6 +6,7 @@ options:
   xcodeVersion: "27.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+  postGenCommand: python3 scripts/fix-local-package-backlinks.py && python3 scripts/check-package-product-refs.py
 settings:
   base:
     TARGETED_DEVICE_FAMILY: "1"

@@ -445,10 +445,12 @@
 /* Begin XCSwiftPackageProductDependency section */
 		2D557D1BB7A0F96D6E10B63A /* SpeciesData */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = D65AF3EFDBB23E14C49ABE07 /* XCLocalSwiftPackageReference "Packages/AquariumKit" */;
 			productName = SpeciesData;
 		};
 		9936CF5E7CF2B965E0D9BF2C /* Scene3D */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = D65AF3EFDBB23E14C49ABE07 /* XCLocalSwiftPackageReference "Packages/AquariumKit" */;
 			productName = Scene3D;
 		};
 /* End XCSwiftPackageProductDependency section */

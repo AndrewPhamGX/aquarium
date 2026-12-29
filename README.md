@@ -25,7 +25,7 @@ AR world tracking does not run in the Simulator. Use a physical iPhone.
 8. Press Run.
 9. On first AR launch, allow camera access.
 
-The project is generated from `project.yml` with XcodeGen. You do not need XcodeGen to open or build. If you change `project.yml` or add files, run `xcodegen generate` and commit the updated `.xcodeproj`.
+The project is generated from `project.yml` with XcodeGen. You do not need XcodeGen to open or build. If you change `project.yml` or add files, run `xcodegen generate` and commit the updated `.xcodeproj`. Generation runs `scripts/fix-local-package-backlinks.py` so `SpeciesData` and `Scene3D` keep their local package references.
 
 ## Free provisioning
 
@@ -40,7 +40,13 @@ cd Packages/AquariumKit
 swift test
 ```
 
-These tests cover tank volume, inch-to-meter bounds, invalid dimensions, the placeholder fish catalog entry, the 60-second swim path, and the AR placement state machine. They do not run RealityKit or the iOS app.
+These tests cover tank volume, inch-to-meter bounds, invalid dimensions, the placeholder fish catalog entry, the rendered fish extents, the 60-second swim path, the AR placement state machine, and startup tracking samples. They do not run RealityKit or the iOS app.
+
+To confirm the Xcode project still points both package products at `AquariumKit`:
+
+```bash
+python3 scripts/check-package-product-refs.py
+```
 
 ## License
 
