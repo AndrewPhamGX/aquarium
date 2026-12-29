@@ -360,6 +360,7 @@ public struct ShrimpBody: Equatable, Sendable {
     }
 
     public func clearsSurface(_ surface: AquariumSurface, feet: SurfaceVec3, orientation: ShrimpQuat) -> Bool {
+        // 1e-6 is the clearsSurface tolerance, not a measured penetration.
         clearancePoints(feet: feet, orientation: orientation).allSatisfy { point in
             surface.penetration(point) <= 1e-6
                 && point.y + 1e-6 >= surface.floorHeight(x: point.x, z: point.z)
