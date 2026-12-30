@@ -368,6 +368,57 @@ public struct ShrimpColony: Sendable {
                 }
             }
         }
+        if lengthIn >= 2,
+           nearMoss,
+           (minds[index].stillAge >= 10 || minds[index].escaping),
+           pose.phase == .walking || pose.phase == .idlePicking || pose.phase == .settling {
+            if !minds[index].escaping {
+                minds[index].escaping = true
+                minds[index].escapeOrigin = pose.feet
+                minds[index].escapeHeading = minds[index].heading + .pi
+            }
+            let headings = [
+                minds[index].escapeHeading,
+                minds[index].escapeHeading + .pi / 2,
+                minds[index].escapeHeading - .pi / 2,
+                minds[index].escapeHeading + .pi,
+            ]
+            var stepped = false
+            for step in [0.02, 0.01, 0.005] {
+                for heading in headings {
+                    let feet = SurfaceVec3(
+                        x: pose.x + sin(heading) * step,
+                        y: pose.y,
+                        z: pose.z + cos(heading) * step
+                    )
+                    var held = floorPose(
+                        feet: feet,
+                        heading: heading,
+                        surface: surface,
+                        phase: pose.phase,
+                        body: body(mind: minds[index], tailCurl: 0),
+                        antennaAngle: pose.antennaAngle,
+                        tailCurl: 0
+                    )
+                    held = Self.pose(held, orientation: pose.orientation)
+                    if held.feet.distance(to: pose.feet) <= 0.1,
+                       body(for: held).clearsSurface(surface, feet: held.feet, orientation: held.orientation) {
+                        pose = held
+                        minds[index].heading = heading
+                        minds[index].escapeHeading = heading
+                        pose.headingRadians = heading
+                        stepped = true
+                        break
+                    }
+                }
+                if stepped { break }
+            }
+            if pose.feet.distance(to: minds[index].escapeOrigin) >= 0.08 {
+                minds[index].stillFeet = pose.feet
+                minds[index].stillAge = 0
+                minds[index].escaping = false
+            }
+        }
         poses[index] = pose
     }
 

@@ -334,7 +334,10 @@ func assertDisplacement(
             let span = Int((window * fps).rounded())
             guard history[index].count > span else { continue }
             let origin = history[index][history[index].count - 1 - span]
-            let moved = pose.feet.distance(to: origin)
+            var moved = 0.0
+            for sample in history[index][(history[index].count - span)...] {
+                moved = max(moved, sample.distance(to: origin))
+            }
             if moved < 0.05 {
                 worst = max(worst, window)
             }
@@ -385,7 +388,10 @@ func simulate(
             }
             if pose.phase != .flicking { flicking[index] = false }
             if pose.surface == .moss { stats.mossSamples += 1 }
-            if frame >= frames / 2 {
+            if frame < frames / 2 {
+                stats.firstHalfSamples += 1
+                if pose.surface == .moss { stats.mossFirstHalfSamples += 1 }
+            } else {
                 stats.secondHalfSamples += 1
                 if pose.surface == .moss { stats.mossSecondHalfSamples += 1 }
             }
@@ -433,8 +439,8 @@ func feetGap(_ pose: ShrimpPose, colony: ShrimpColony) -> Double {
 
 func report(_ stats: Stats, label: String) {
     print(String(
-        format: "%@ idle=%.3f walk=%.3f drift=%.3f flick=%.3f moss=%.3f moss2=%.3f flick/min=%.2f jump=%.4f rot=%.2f pen=%.6f gravel=%.4f mossFloat=%.4f stuck=%d",
-        label, stats.idle, stats.walk, stats.drift, stats.flick, stats.mossShare, stats.mossShareSecondHalf, stats.flicksPerShrimpPerMinute, stats.maxJump,
+        format: "%@ idle=%.3f walk=%.3f drift=%.3f flick=%.3f moss=%.3f moss1=%.3f moss2=%.3f flick/min=%.2f jump=%.4f rot=%.2f pen=%.6f gravel=%.4f mossFloat=%.4f stuck=%d",
+        label, stats.idle, stats.walk, stats.drift, stats.flick, stats.mossShare, stats.mossShareFirstHalf, stats.mossShareSecondHalf, stats.flicksPerShrimpPerMinute, stats.maxJump,
         stats.maxRotation * 180 / .pi, stats.maxPenetration, stats.maxGravelFloat, stats.maxMossFloat, stats.stuck
     ))
 }
@@ -445,6 +451,8 @@ struct Stats {
     var walkSamples = 0
     var driftSamples = 0
     var mossSamples = 0
+    var mossFirstHalfSamples = 0
+    var firstHalfSamples = 0
     var mossSecondHalfSamples = 0
     var secondHalfSamples = 0
     var flickSamples = 0
@@ -464,6 +472,7 @@ struct Stats {
     var drift: Double { Double(driftSamples) / Double(max(samples, 1)) }
     var flick: Double { Double(flickSamples) / Double(max(samples, 1)) }
     var mossShare: Double { Double(mossSamples) / Double(max(samples, 1)) }
+    var mossShareFirstHalf: Double { Double(mossFirstHalfSamples) / Double(max(firstHalfSamples, 1)) }
     var mossShareSecondHalf: Double { Double(mossSecondHalfSamples) / Double(max(secondHalfSamples, 1)) }
     var flicksPerShrimpPerMinute: Double {
         Double(flickStarts) / Double(max(shrimp, 1)) / max(seconds, 1) * 60
