@@ -1,0 +1,6 @@
+---
+description: Hard-won aquarium agent lessons. Read AGENTS.md before changing this repo.
+alwaysApply: true
+---
+
+Read `AGENTS.md` at the repo root before changing this repository. It lists the hard-won lessons as a one-line symptom, cause, and fix, plus the security rules and how to add a lesson.
