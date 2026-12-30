@@ -7,7 +7,7 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
 1. **iOS code called verified after `swift test`**
    - Symptom: RealityKit, ARKit, or app code is reported as compiling after a Linux test run.
    - Cause: Linux CI and cloud runners cannot compile RealityKit, ARKit, or iOS code.
-   - Fix: Never call iOS code verified from `swift test` alone. The macOS `xcodebuild` CI job, or Andrew's Xcode, is the only compile check.
+   - Fix: Never call iOS code verified from `swift test` alone. The macOS `xcodebuild` CI job, or Andrew's Xcode, is the only compile check. The macOS CI job compiles only the iOS 26 fallback path. The iOS 27 path is checked only by Andrew's Xcode 27.3 build. A green CI check is not full iOS coverage.
 
 2. **`Scene3D.material` / `ShrimpMeshes` compile error**
    - Symptom: A helper in the same file is invisible to another type.
@@ -15,7 +15,7 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
    - Fix: Use `fileprivate` for helpers shared across types in one file.
 
 3. **iOS 27-only APIs fail to compile on CI**
-   - Symptom: `ARSession.viewRotationAngle` or `ARFrame.displayTransform(viewRotationAngle:viewportSize:)` breaks the macOS build.
+   - Symptom: `ARSession.viewRotationAngle` or `ARFrame.displayTransform(viewRotationAngle:viewportSize:)` breaks the macOS build. If the `#available(iOS 27.0, *)` guard is dropped, Xcode 27 on Andrew's Mac refuses to build it because the app targets iOS 18, while CI stays green.
    - Cause: The deployment target is iOS 18, and GitHub runners ship Xcode 26.6.
    - Fix: Guard with both `#if compiler(>=6.4)` and a runtime `if #available(iOS 27.0, *)`, then one fallback after.
 
@@ -42,7 +42,7 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
 8. **A PR is merged with red checks**
    - Symptom: `main` would take a failing required check.
    - Cause: Merge happened before CI finished green.
-   - Fix: Never merge a PR with red checks. `main` is protected by required checks.
+   - Fix: Never merge a red PR. Turn on required checks for main: require the iOS build check now, and add `test` once main is green. Until Andrew confirms the rule is on, don't assume GitHub will block a red merge.
 
 9. **Default `swift test -c release` is slow**
    - Symptom: Every PR runs the full shrimp matrix.
@@ -68,6 +68,11 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Symptom: Test bounds get stricter to chase a look on the phone.
     - Cause: Numeric limits were used as a stand-in for what Sanji sees.
     - Fix: Tune visual behavior from a short phone screen recording with Sanji. Do not tighten numeric test limits for that. Sanji gives visual and motion targets once, before the build starts.
+
+14. **Rendered shrimp clips gravel or glass while tests show zero penetration**
+    - Symptom: Tests show zero penetration, but the rendered shrimp clips the gravel or glass.
+    - Cause: Rendering and collision used separate shape definitions.
+    - Fix: Build both from `ShrimpBody` only, and test the parts that actually render.
 
 ## Security
 
