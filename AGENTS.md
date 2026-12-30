@@ -67,7 +67,7 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
 13. **Visual shrimp behavior is tuned by tightening numeric limits**
     - Symptom: Test bounds get stricter to chase a look on the phone.
     - Cause: Numeric limits were used as a stand-in for what Sanji sees.
-    - Fix: Tune visual behavior from a short phone screen recording with Sanji. Do not tighten numeric test limits for that.
+    - Fix: Tune visual behavior from a short phone screen recording with Sanji. Do not tighten numeric test limits for that. Sanji gives visual and motion targets once, before the build starts.
 
 ## Security
 
