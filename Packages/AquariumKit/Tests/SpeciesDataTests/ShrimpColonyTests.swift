@@ -278,7 +278,8 @@ func assertDisplacement(
     lengthIn: Double,
     look: ShrimpLook?,
     seed: UInt64,
-    fps: Double
+    fps: Double,
+    seconds: Double = 90
 ) throws {
     var colony = ShrimpColony(
         count: count,
@@ -290,7 +291,7 @@ func assertDisplacement(
         look: look
     )
     let dt = 1.0 / fps
-    let frames = Int((90 * fps).rounded())
+    let frames = Int((seconds * fps).rounded())
     var history = Array(repeating: [SurfaceVec3](), count: count)
     var worst = 0.0
     for _ in 0..<frames {

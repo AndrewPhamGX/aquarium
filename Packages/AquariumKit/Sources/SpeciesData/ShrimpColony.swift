@@ -369,7 +369,7 @@ public struct ShrimpColony: Sendable {
             }
         }
         if lengthIn >= 2,
-           nearMoss,
+           nearMoss || nearWall,
            (minds[index].stillAge >= 10 || minds[index].escaping),
            pose.phase == .walking || pose.phase == .idlePicking || pose.phase == .settling {
             if !minds[index].escaping {
@@ -384,7 +384,8 @@ public struct ShrimpColony: Sendable {
                 minds[index].escapeHeading + .pi,
             ]
             var stepped = false
-            for step in [0.02, 0.01, 0.005] {
+            for rate in [1.2, 0.6, 0.3] {
+                let step = rate * dt
                 for heading in headings {
                     let feet = SurfaceVec3(
                         x: pose.x + sin(heading) * step,
@@ -417,6 +418,20 @@ public struct ShrimpColony: Sendable {
                 minds[index].stillFeet = pose.feet
                 minds[index].stillAge = 0
                 minds[index].escaping = false
+                if let moss, nearMoss {
+                    minds[index].heading = atan2(pose.x - moss.x, pose.z - moss.z)
+                }
+            }
+        }
+        if pose.phase != .flicking && pose.phase != .drifting,
+           poses[index].orientation.angle(to: pose.orientation) > (180 * dt / 0.3) * .pi / 180 {
+            let blended = Self.blendOrientation(
+                from: poses[index],
+                toward: pose,
+                maxDegrees: 180 * dt / 0.3
+            )
+            if body(for: blended).clearsSurface(surface, feet: blended.feet, orientation: blended.orientation) {
+                pose = blended
             }
         }
         poses[index] = pose
@@ -520,7 +535,7 @@ public struct ShrimpColony: Sendable {
 
     private mutating func walk(_ pose: ShrimpPose, index: Int, dt: Double, surface: AquariumSurface) -> ShrimpPose {
         var desired = minds[index].heading + minds[index].rng.signed(0.15) * dt
-        if let moss = surface.moss, minds[index].rng.unit() < 0.032 {
+        if let moss = surface.moss, !minds[index].escaping, minds[index].rng.unit() < 0.032 {
             desired = atan2(moss.x - pose.x, moss.z - pose.z)
         }
         let body = body(mind: minds[index], tailCurl: 0)

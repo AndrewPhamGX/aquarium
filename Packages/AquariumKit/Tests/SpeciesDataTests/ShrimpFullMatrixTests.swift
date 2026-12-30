@@ -21,17 +21,13 @@ struct ShrimpFullMatrixTests {
                 // 1e-6 is the clearsSurface tolerance.
                 #expect(stats.maxPenetration <= 1e-6)
                 #expect(stats.mossShare >= 0.35 && stats.mossShare <= 0.65)
-                // TODO: cherry second-half moss share still misses Sanji's limits.
+                // TODO: cherry seeds 1, 42, and 99 still miss the second-half moss limits.
                 // Measured fps 60: seed 1 moss1=0.408 moss2=0.696; seed 42 moss1=0.501 moss2=0.658;
                 // seed 99 moss1=0.435 moss2=0.732. Seed 7 stayed inside the limits (moss1=0.581 moss2=0.663).
-                let secondHalfMisses = stats.mossShareSecondHalf > 0.70
-                    || stats.mossShareSecondHalf - stats.mossShareFirstHalf > 0.15
-                if secondHalfMisses {
-                    withKnownIssue("Cherry second-half moss share exceeds 0.70 or rises more than 0.15 above the first half.") {
-                        #expect(stats.mossShareSecondHalf <= 0.70)
-                        #expect(stats.mossShareSecondHalf - stats.mossShareFirstHalf <= 0.15)
-                    }
-                } else {
+                withKnownIssue(
+                    "Cherry second-half moss share exceeds 0.70 or rises more than 0.15 above the first half.",
+                    isIntermittent: true
+                ) {
                     #expect(stats.mossShareSecondHalf <= 0.70)
                     #expect(stats.mossShareSecondHalf - stats.mossShareFirstHalf <= 0.15)
                 }
@@ -99,8 +95,13 @@ struct ShrimpFullMatrixTests {
                 report(stats, label: "matrix cherry fps \(Int(fps)) seed \(seed)")
                 #expect(stats.idle >= 0.55 && stats.idle <= 0.75)
                 #expect(stats.walk >= 0.22 && stats.walk <= 0.40)
+                #expect(stats.drift < 0.08)
+                #expect(stats.flick > 0)
+                #expect(stats.flicksPerShrimpPerMinute >= 0.6 && stats.flicksPerShrimpPerMinute <= 2.4)
                 #expect(stats.maxJump <= 0.1)
                 #expect(stats.maxPenetration <= 1e-6)
+                #expect(stats.maxGravelFloat <= 0.01 + 1e-9)
+                #expect(stats.maxMossFloat <= 0.04)
                 #expect(stats.stuck == 0)
             }
         }
@@ -118,11 +119,15 @@ struct ShrimpFullMatrixTests {
         #expect(crowded.stuck == 0)
         #expect(crowded.maxJump <= 0.1)
         #expect(crowded.maxPenetration <= 1e-6)
+        #expect(crowded.maxGravelFloat <= 0.01 + 1e-9)
+        #expect(crowded.maxMossFloat <= 0.04)
         for seed: UInt64 in [1, 7, 42, 99] {
             let stats = simulate(count: 10, tank: tank, lengthIn: 2, look: amano, seed: seed, fps: 30, seconds: 60)
             report(stats, label: "matrix amano 20gal seed \(seed)")
             #expect(stats.maxJump <= 0.1)
             #expect(stats.maxPenetration <= 1e-6)
+            #expect(stats.maxGravelFloat <= 0.01 + 1e-9)
+            #expect(stats.maxMossFloat <= 0.04)
             #expect(stats.stuck == 0)
         }
         let glass = simulate(count: 10, tank: tank, lengthIn: 2, look: amano, seed: 4, fps: 30, seconds: 60)
@@ -135,5 +140,6 @@ struct ShrimpFullMatrixTests {
             try assertStateChanges(count: 30, tank: five, lengthIn: 2, look: amano, seed: seed, fps: 60)
             try assertDisplacement(count: 30, tank: five, lengthIn: 2, look: amano, seed: seed, fps: 60)
         }
+        try assertDisplacement(count: 30, tank: five, lengthIn: 2, look: amano, seed: 42, fps: 30, seconds: 180)
     }
 }
