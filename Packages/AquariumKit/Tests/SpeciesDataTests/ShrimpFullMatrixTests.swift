@@ -22,12 +22,17 @@ struct ShrimpFullMatrixTests {
                 #expect(stats.maxPenetration <= 1e-6)
                 #expect(stats.mossShare >= 0.35 && stats.mossShare <= 0.65)
                 // TODO: cherry seeds 1, 42, and 99 still miss the second-half moss limits.
-                // Measured fps 60: seed 1 moss1=0.408 moss2=0.696; seed 42 moss1=0.501 moss2=0.658;
-                // seed 99 moss1=0.435 moss2=0.732. Seed 7 stayed inside the limits (moss1=0.581 moss2=0.663).
-                withKnownIssue(
-                    "Cherry second-half moss share exceeds 0.70 or rises more than 0.15 above the first half.",
-                    isIntermittent: true
-                ) {
+                // Measured fps 60: seed 1 moss1=0.408 moss2=0.705; seed 42 moss1=0.484 moss2=0.658;
+                // seed 99 moss1=0.435 moss2=0.732. Seed 7 is checked strictly.
+                if seed == 1 || seed == 42 || seed == 99 {
+                    withKnownIssue(
+                        "Cherry second-half moss share exceeds 0.70 or rises more than 0.15 above the first half.",
+                        isIntermittent: true
+                    ) {
+                        #expect(stats.mossShareSecondHalf <= 0.70)
+                        #expect(stats.mossShareSecondHalf - stats.mossShareFirstHalf <= 0.15)
+                    }
+                } else {
                     #expect(stats.mossShareSecondHalf <= 0.70)
                     #expect(stats.mossShareSecondHalf - stats.mossShareFirstHalf <= 0.15)
                 }

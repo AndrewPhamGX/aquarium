@@ -58,6 +58,7 @@ private struct ShrimpMind: Sendable {
 
 public struct ShrimpColony: Sendable {
     public private(set) var poses: [ShrimpPose]
+    public private(set) var easedTurnSnaps = 0
     public var moss: MossClump?
     public var locomotion: Locomotion
     public var lengthIn: Double
@@ -420,7 +421,10 @@ public struct ShrimpColony: Sendable {
                 minds[index].escaping = false
                 if let moss, nearMoss {
                     minds[index].heading = atan2(pose.x - moss.x, pose.z - moss.z)
+                } else if nearWall {
+                    minds[index].heading = Self.away(surface.nearestWall(x: pose.x, z: pose.z).wall)
                 }
+                pose.headingRadians = minds[index].heading
             }
         }
         if pose.phase != .flicking && pose.phase != .drifting,
@@ -432,6 +436,8 @@ public struct ShrimpColony: Sendable {
             )
             if body(for: blended).clearsSurface(surface, feet: blended.feet, orientation: blended.orientation) {
                 pose = blended
+            } else {
+                easedTurnSnaps += 1
             }
         }
         poses[index] = pose

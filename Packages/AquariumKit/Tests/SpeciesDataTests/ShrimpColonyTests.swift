@@ -146,6 +146,21 @@ struct ShrimpColonyTests {
         #expect(maxPenetration <= 1e-6)
     }
 
+    @Test func wallEscapeTurnsHeadingAwayFromTheWall() throws {
+        let tank = try Tank.fiveGallon()
+        var colony = ShrimpColony(count: 1, tank: tank, lengthIn: 2, locomotion: .crawl, moss: nil, seed: 3, look: amanoLook)
+        let surface = colony.surfaceModel()
+        colony.placeForTesting(index: 0, x: -surface.innerHalfLength + 0.35, z: 0)
+        for _ in 0..<(14 * 60) {
+            colony.step(deltaTime: 1.0 / 60.0)
+        }
+        let heading = colony.poses[0].headingRadians
+        var delta = heading - .pi / 2
+        while delta > .pi { delta -= .pi * 2 }
+        while delta < -.pi { delta += .pi * 2 }
+        #expect(abs(delta) < .pi / 2)
+    }
+
     @Test func removingMossMovesShrimpOntoTheSubstrate() throws {
         let tank = try Tank.twentyGallonHigh(stock: [])
         var colony = colony(count: 10, tank: tank, lengthIn: 1.25, seed: 8)
@@ -176,6 +191,11 @@ struct ShrimpColonyTests {
             report(stats, label: "cherry fps 60 seed \(seed)")
             assertGates(stats, fps: 60)
         }
+        var colony = ShrimpColony(count: 10, tank: tank, lengthIn: 1.25, locomotion: .crawl, moss: .starter, seed: 1)
+        for _ in 0..<(60 * 60) {
+            colony.step(deltaTime: 1.0 / 60.0)
+        }
+        print("eased turn snaps \(colony.easedTurnSnaps)")
     }
 
     @Test func crowdedAmanoColonyDoesNotStick() throws {
