@@ -14,7 +14,7 @@ struct VirtualTankView: View {
             content.camera = .virtual
             content.environment = .default
 
-            let root = Scene3D.makeScene(tank: tank, creatures: creatures)
+            let root = Scene3D.makeRoot(from: TankSceneBuilder.make(tank: tank, creatures: creatures))
             content.add(root)
             content.cameraTarget = root
 

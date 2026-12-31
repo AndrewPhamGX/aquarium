@@ -10,12 +10,13 @@ public enum Scene3D {
     public static let shrimpName = "shrimp"
 
     @MainActor
-    public static func makeScene(tank: Tank, creatures: [Creature]) -> Entity {
+    public static func makeRoot(from plan: TankScenePlan) -> Entity {
         CrawlComponent.registerComponent()
 
         let root = Entity()
         root.name = rootName
 
+        let tank = plan.colony.surfaceModel().tank
         let bounds = TankLayout.outerBoundsMeters(for: tank)
         let length = Float(bounds.length)
         let height = Float(bounds.height)
@@ -25,19 +26,10 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-        let plan = TankSceneBuilder.make(
-            tank: tank,
-            creatures: creatures,
-            seed: UInt64.random(in: UInt64.min...UInt64.max)
-        )
         let surface = AquariumSurface(tank: tank, moss: plan.moss)
         root.addChild(makeMoss(surface: surface))
 
         // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
-        let species = tank.stock.filter { $0.count > 0 }.map(\.speciesId)
-        if Set(species).count > 1 {
-            print("Scene3D draws only the first stocked species.")
-        }
         let colony = plan.colony
         let looks = Array(repeating: plan.look ?? ShrimpLookCatalog.cherry, count: plan.shrimpCount)
         var shrimpEntities: [Entity] = []
@@ -46,7 +38,7 @@ public enum Scene3D {
             let meshes = ShrimpMeshes(look: body)
             for index in colony.poses.indices {
                 let made = makeShrimp(look: lead, meshes: meshes)
-                made.entity.name = TankSceneBuilder.shrimpEntityName(index)
+                made.entity.name = "\(shrimpName)-\(index)"
                 apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
                 root.addChild(made.entity)
                 shrimpEntities.append(made.entity)

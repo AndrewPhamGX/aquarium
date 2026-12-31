@@ -200,7 +200,7 @@ struct ARTankView: View {
 
         if controller.machine.showsTank, placedAnchor == nil, let transform = controller.placementTransform {
             let anchor = AnchorEntity(.world(transform: transform))
-            let root = Scene3D.makeScene(tank: tank, creatures: creatures)
+            let root = Scene3D.makeRoot(from: TankSceneBuilder.make(tank: tank, creatures: creatures))
             root.orientation = simd_quatf(angle: controller.yawRadians, axis: [0, 1, 0])
             anchor.addChild(root)
             worldRoot.addChild(anchor)
