@@ -23,6 +23,14 @@ public struct SpeciesCatalog: Sendable {
         let creatures = try decoder.decode([Creature].self, from: data)
         return SpeciesCatalog(creatures: creatures)
     }
+
+    public static let bundled: SpeciesCatalog = {
+        do {
+            return try loadBundled()
+        } catch {
+            preconditionFailure("Bundled species.json must decode: \(error)")
+        }
+    }()
 }
 
 public enum SpeciesCatalogError: Error, Equatable, Sendable {

@@ -1058,15 +1058,10 @@ public struct ShrimpColony: Sendable {
 
 extension ShrimpLookCatalog {
     public static func cherryLook(lengthIn: Double) -> ShrimpLook {
-        ShrimpLook(
-            lengthIn: lengthIn,
-            baseColor: "#D9343A",
-            finColor: nil,
-            patterns: [],
-            segmentCount: 6,
-            tailFan: tailFanMedium,
-            antennaLength: 0.80,
-            translucency: 0.10
-        )
+        guard case .shrimp(var look) = cherry.appearance else {
+            preconditionFailure("Cherry shrimp look is required.")
+        }
+        look.lengthIn = lengthIn
+        return look
     }
 }

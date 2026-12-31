@@ -2,10 +2,21 @@
   {
     "id": "cherry-shrimp",
     "common_name": "Cherry shrimp",
+    "scientific_name": "Neocaridina davidi",
+    "genus": "neocaridina",
+    "interbreed_group": null,
     "kind": "shrimp",
     "locomotion": "crawl",
     "adult_size_in": 1.25,
     "values_are_placeholders": true,
+    "water": {
+      "temp_c": { "min": null, "max": null },
+      "pH": { "min": null, "max": null },
+      "gh_degrees": { "min": null, "max": null },
+      "kh_degrees": { "min": null, "max": null },
+      "tds_ppm": { "min": null, "max": null }
+    },
+    "sources": [],
     "appearance": {
       "shrimp": {
         "length_in": 1.25,
@@ -22,10 +33,21 @@
   {
     "id": "blue-dream-shrimp",
     "common_name": "Blue dream shrimp",
+    "scientific_name": "Neocaridina davidi",
+    "genus": "neocaridina",
+    "interbreed_group": null,
     "kind": "shrimp",
     "locomotion": "crawl",
     "adult_size_in": 1.25,
     "values_are_placeholders": true,
+    "water": {
+      "temp_c": { "min": null, "max": null },
+      "pH": { "min": null, "max": null },
+      "gh_degrees": { "min": null, "max": null },
+      "kh_degrees": { "min": null, "max": null },
+      "tds_ppm": { "min": null, "max": null }
+    },
+    "sources": [],
     "appearance": {
       "shrimp": {
         "length_in": 1.25,
@@ -42,10 +64,21 @@
   {
     "id": "yellow-shrimp",
     "common_name": "Yellow shrimp",
+    "scientific_name": "Neocaridina davidi",
+    "genus": "neocaridina",
+    "interbreed_group": null,
     "kind": "shrimp",
     "locomotion": "crawl",
     "adult_size_in": 1.25,
     "values_are_placeholders": true,
+    "water": {
+      "temp_c": { "min": null, "max": null },
+      "pH": { "min": null, "max": null },
+      "gh_degrees": { "min": null, "max": null },
+      "kh_degrees": { "min": null, "max": null },
+      "tds_ppm": { "min": null, "max": null }
+    },
+    "sources": [],
     "appearance": {
       "shrimp": {
         "length_in": 1.25,
@@ -62,10 +95,21 @@
   {
     "id": "amano-shrimp",
     "common_name": "Amano shrimp",
+    "scientific_name": "Caridina multidentata",
+    "genus": "caridina",
+    "interbreed_group": null,
     "kind": "shrimp",
     "locomotion": "crawl",
     "adult_size_in": 2.00,
     "values_are_placeholders": true,
+    "water": {
+      "temp_c": { "min": null, "max": null },
+      "pH": { "min": null, "max": null },
+      "gh_degrees": { "min": null, "max": null },
+      "kh_degrees": { "min": null, "max": null },
+      "tds_ppm": { "min": null, "max": null }
+    },
+    "sources": [],
     "appearance": {
       "shrimp": {
         "length_in": 2.00,
@@ -85,10 +129,21 @@
   {
     "id": "crystal-red-shrimp",
     "common_name": "Crystal red shrimp",
+    "scientific_name": "Caridina cantonensis",
+    "genus": "caridina",
+    "interbreed_group": null,
     "kind": "shrimp",
     "locomotion": "crawl",
     "adult_size_in": 1.20,
     "values_are_placeholders": true,
+    "water": {
+      "temp_c": { "min": null, "max": null },
+      "pH": { "min": null, "max": null },
+      "gh_degrees": { "min": null, "max": null },
+      "kh_degrees": { "min": null, "max": null },
+      "tds_ppm": { "min": null, "max": null }
+    },
+    "sources": [],
     "appearance": {
       "shrimp": {
         "length_in": 1.20,
