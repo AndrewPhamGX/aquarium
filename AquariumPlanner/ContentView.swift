@@ -12,7 +12,7 @@ struct ContentView: View {
     @State private var creatures: [Creature]
     @State private var loadError: String?
     @State private var debugLookID = ShrimpLookCatalog.cherryID
-    @State private var debugColonyCount = ShrimpLookCatalog.defaultColonyCount
+    @State private var debugColonyCount = TankPreview.defaultColonyCount
     @StateObject private var arController = ARSessionController()
 
     init() {
@@ -100,9 +100,9 @@ struct ContentView: View {
                 applyDebugColony(lookID: newID, count: debugColonyCount)
             }
             Toggle("30 shrimp perf colony", isOn: Binding(
-                get: { debugColonyCount == ShrimpLookCatalog.performanceColonyCount },
+                get: { debugColonyCount == TankPreview.performanceColonyCount },
                 set: { enabled in
-                    debugColonyCount = enabled ? ShrimpLookCatalog.performanceColonyCount : ShrimpLookCatalog.defaultColonyCount
+                    debugColonyCount = TankPreview.colonyCount(performanceColony: enabled)
                     applyDebugColony(lookID: debugLookID, count: debugColonyCount)
                 }
             ))
