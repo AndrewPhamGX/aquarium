@@ -84,6 +84,11 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Cause: The assertion copied the placeholder JSON instead of the intended grouping.
     - Fix: Do not lock in a known data gap with an assertion. Assert the intended data: the three Neocaridina davidi share one group, and both Caridina have none.
 
+17. **A test does not exercise what its name claims**
+    - Symptom: A test named for RealityKit entities or the 30-shrimp toggle only checks a Foundation count, or an unused helper is added as coverage.
+    - Cause: Scene3D does not compile in the Linux suite, so the test asserted a stand-in and the name overclaimed.
+    - Fix: Name the test for the code it actually runs. If the check needs built entities, run it where Scene3D compiles. Do not add an unused entity-count API as coverage.
+
 ## Security
 
 1. **API keys or tokens in the repo**

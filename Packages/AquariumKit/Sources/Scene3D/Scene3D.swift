@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import RealityKit
 import SpeciesData
@@ -26,12 +25,12 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-        let preview = TankPreview.make(
+        let plan = TankSceneBuilder.make(
             tank: tank,
             creatures: creatures,
             seed: UInt64.random(in: UInt64.min...UInt64.max)
         )
-        let surface = AquariumSurface(tank: tank, moss: preview.moss)
+        let surface = AquariumSurface(tank: tank, moss: plan.moss)
         root.addChild(makeMoss(surface: surface))
 
         // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
@@ -39,28 +38,23 @@ public enum Scene3D {
         if Set(species).count > 1 {
             print("Scene3D draws only the first stocked species.")
         }
-        let lead = preview.look
-        let body = shrimpLook(lead)
-        let colony = preview.colony
-        let looks = Array(repeating: lead, count: preview.colonyCount)
-        let meshes = ShrimpMeshes(look: body)
+        let colony = plan.colony
+        let looks = Array(repeating: plan.look ?? ShrimpLookCatalog.cherry, count: plan.shrimpCount)
         var shrimpEntities: [Entity] = []
         var partEntities: [[String: Entity]] = []
-        for index in colony.poses.indices {
-            let made = makeShrimp(look: lead, meshes: meshes)
-            made.entity.name = "\(shrimpName)-\(index)"
-            apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
-            root.addChild(made.entity)
-            shrimpEntities.append(made.entity)
-            partEntities.append(made.parts)
+        if let lead = plan.look, let body = plan.bodyLook {
+            let meshes = ShrimpMeshes(look: body)
+            for index in colony.poses.indices {
+                let made = makeShrimp(look: lead, meshes: meshes)
+                made.entity.name = TankSceneBuilder.shrimpEntityName(index)
+                apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
+                root.addChild(made.entity)
+                shrimpEntities.append(made.entity)
+                partEntities.append(made.parts)
+            }
         }
         root.components.set(CrawlComponent(colony: colony, looks: looks, shrimp: shrimpEntities, parts: partEntities))
         return root
-    }
-
-    @MainActor
-    public static func shrimpEntityCount(in root: Entity) -> Int {
-        root.children.filter { $0.name.hasPrefix("\(shrimpName)-") }.count
     }
 
     @MainActor
@@ -96,7 +90,7 @@ public enum Scene3D {
     private static func makeShrimp(look: Creature, meshes: ShrimpMeshes) -> (entity: Entity, parts: [String: Entity]) {
         let shrimp = Entity()
         var parts: [String: Entity] = [:]
-        let bodyLook = shrimpLook(look)
+        let bodyLook = TankSceneBuilder.shrimpLook(look)
         let body = ShrimpBody.make(look: bodyLook, lengthIn: look.adultSizeIn, antennaAngle: 0, tailCurl: 0)
         for part in body.parts {
             let material: PhysicallyBasedMaterial
@@ -145,16 +139,6 @@ public enum Scene3D {
             parts[part.name] = entity
         }
         return (shrimp, parts)
-    }
-
-    private static func shrimpLook(_ creature: Creature) -> ShrimpLook {
-        if case .shrimp(let look) = creature.appearance {
-            return look
-        }
-        if case .shrimp(let look) = ShrimpLookCatalog.cherry.appearance {
-            return look
-        }
-        preconditionFailure("Cherry shrimp look is required.")
     }
 
     @MainActor
@@ -207,27 +191,18 @@ public enum Scene3D {
     @MainActor
     private static func makeMoss(surface: AquariumSurface) -> Entity {
         let moss = surface.moss ?? .starter
-        if let mesh = mossDomeMesh(surface: surface) {
-            let entity = ModelEntity(mesh: mesh, materials: [mossMaterial()])
-            entity.name = "moss"
-            return entity
-        }
         let entity = ModelEntity(
-            mesh: .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius))),
+            mesh: mossMesh(surface: surface, moss: moss),
             materials: [mossMaterial()]
         )
         entity.name = "moss"
-        entity.scale = [1, Float(moss.height / moss.radius), 1]
-        entity.position = [
-            Float(TankLayout.meters(fromInches: moss.x)),
-            Float(TankLayout.meters(fromInches: surface.gravelY)),
-            Float(TankLayout.meters(fromInches: moss.z)),
-        ]
         return entity
     }
 
-    private static func mossDomeMesh(surface: AquariumSurface) -> MeshResource? {
-        guard let data = surface.mossMesh() else { return nil }
+    private static func mossMesh(surface: AquariumSurface, moss: MossClump) -> MeshResource {
+        guard let data = surface.mossMesh() else {
+            return .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius)))
+        }
         var descriptor = MeshDescriptor(name: "moss-dome")
         descriptor.positions = MeshBuffers.Positions(data.positions.map {
             SIMD3<Float>(
@@ -240,7 +215,8 @@ public enum Scene3D {
             SIMD3<Float>(Float($0.x), Float($0.y), Float($0.z))
         })
         descriptor.primitives = .triangles(data.indices)
-        return try? MeshResource.generate(from: [descriptor])
+        return (try? MeshResource.generate(from: [descriptor]))
+            ?? .generateSphere(radius: Float(TankLayout.meters(fromInches: moss.radius)))
     }
 
     private static func quat(_ value: ShrimpQuat) -> simd_quatf {
@@ -269,50 +245,7 @@ public enum Scene3D {
 
     @MainActor
     private static func substrateMaterial() -> SimpleMaterial {
-        var material = SimpleMaterial(
-            color: color(red: 0.76, green: 0.68, blue: 0.45, alpha: 1),
-            isMetallic: false
-        )
-        if let texture = gravelTexture() {
-            material.color = .init(tint: .white, texture: .init(texture))
-        }
-        return material
-    }
-
-    private static func gravelTexture() -> TextureResource? {
-        let size = 128
-        var pixels = [UInt8](repeating: 0, count: size * size * 4)
-        var rng = SplitMix64(seed: 0x6A7A_E11E)
-        for y in 0..<size {
-            for x in 0..<size {
-                let pebble = rng.unit()
-                let shade = 0.55 + pebble * 0.35
-                let warm = rng.unit()
-                let i = (y * size + x) * 4
-                pixels[i] = UInt8(min(255, (0.62 + warm * 0.22) * shade * 255))
-                pixels[i + 1] = UInt8(min(255, (0.52 + warm * 0.16) * shade * 255))
-                pixels[i + 2] = UInt8(min(255, (0.32 + warm * 0.10) * shade * 255))
-                pixels[i + 3] = 255
-            }
-        }
-        let data = Data(pixels)
-        guard let provider = CGDataProvider(data: data as CFData),
-              let image = CGImage(
-                width: size,
-                height: size,
-                bitsPerComponent: 8,
-                bitsPerPixel: 32,
-                bytesPerRow: size * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                provider: provider,
-                decode: nil,
-                shouldInterpolate: true,
-                intent: .defaultIntent
-              ) else {
-            return nil
-        }
-        return try? TextureResource.generate(from: image, options: .init(semantic: .color))
+        SimpleMaterial(color: color(red: 0.76, green: 0.68, blue: 0.45, alpha: 1), isMetallic: false)
     }
 
     @MainActor
