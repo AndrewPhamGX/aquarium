@@ -16,7 +16,7 @@ public enum Scene3D {
         let root = Entity()
         root.name = rootName
 
-        let tank = plan.colony.surfaceModel().tank
+        let tank = plan.tank
         let bounds = TankLayout.outerBoundsMeters(for: tank)
         let length = Float(bounds.length)
         let height = Float(bounds.height)
@@ -26,7 +26,7 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-        let surface = AquariumSurface(tank: tank, moss: plan.moss)
+        let surface = AquariumSurface(tank: tank, moss: plan.colony.moss)
         root.addChild(makeMoss(surface: surface))
 
         // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.

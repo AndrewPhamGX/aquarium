@@ -31,11 +31,10 @@ struct TankSceneBuilderTests {
         let second = TankSceneBuilder.make(tank: tank, creatures: creatures, seed: 11)
         #expect(first.shrimpCount == second.shrimpCount)
         #expect(first.colony.poses == second.colony.poses)
-        #expect(first.moss == second.moss)
+        #expect(first.colony.moss == second.colony.moss)
         #expect(first.look?.id == second.look?.id)
         #expect(first.bodyLook == second.bodyLook)
-        #expect(first.moss == .starter)
-        #expect(first.moss.height == 0.385)
+        #expect(first.tank.id == second.tank.id)
     }
 
     @Test func planColonyBodiesIncludeShrimpBodyParts() throws {

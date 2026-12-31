@@ -1,10 +1,10 @@
 import Foundation
 
 public struct TankScenePlan: Sendable {
+    public var tank: Tank
     public var look: Creature?
     public var bodyLook: ShrimpLook?
     public var colony: ShrimpColony
-    public var moss: MossClump
 
     public var shrimpCount: Int { colony.poses.count }
 }
@@ -49,10 +49,10 @@ public enum TankSceneBuilder {
             look: bodyLook
         )
         return TankScenePlan(
+            tank: tank,
             look: lead,
             bodyLook: bodyLook,
-            colony: colony,
-            moss: moss
+            colony: colony
         )
     }
 }
