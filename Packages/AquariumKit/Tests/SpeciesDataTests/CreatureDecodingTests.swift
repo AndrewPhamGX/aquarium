@@ -88,10 +88,15 @@ struct CreatureDecodingTests {
             try Creature(
                 id: "cherry-shrimp",
                 commonName: "Cherry shrimp",
+                scientificName: "Neocaridina davidi",
+                genus: .neocaridina,
+                interbreedGroup: nil,
                 kind: .shrimp,
                 locomotion: .crawl,
                 adultSizeIn: 2,
                 appearance: .shrimp(look),
+                water: try WaterRanges(),
+                sources: [],
                 valuesArePlaceholders: true
             )
         }
