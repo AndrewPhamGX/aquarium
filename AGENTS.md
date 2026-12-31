@@ -74,6 +74,16 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Cause: Rendering and collision used separate shape definitions.
     - Fix: Build both from `ShrimpBody` only, and test the parts that actually render.
 
+15. **A half-open water range displays as an exact value**
+    - Symptom: `{min: 6.5, max: nil}` formats as `6.5`, and `{min: nil, max: 8}` formats as `8`.
+    - Cause: The formatter treated a missing bound as if the known bound were the whole range.
+    - Fix: Format a lone min as `≥ min` and a lone max as `≤ max`. Equal min and max stay a single value. Both missing stay `Unknown`.
+
+16. **A test locks in a known data gap**
+    - Symptom: The catalog test asserted `interbreedGroup == nil` for every species.
+    - Cause: The assertion copied the placeholder JSON instead of the intended grouping.
+    - Fix: Do not lock in a known data gap with an assertion. Assert the intended data: the three Neocaridina davidi share one group, and both Caridina have none.
+
 ## Security
 
 1. **API keys or tokens in the repo**
