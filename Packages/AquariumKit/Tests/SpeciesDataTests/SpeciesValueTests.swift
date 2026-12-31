@@ -30,9 +30,17 @@ struct SpeciesValueTests {
         #expect(SpeciesValueFormat.text(nil as String?) == "Unknown")
         #expect(SpeciesValueFormat.text(nil as OptionalRange?) == "Unknown")
         #expect(SpeciesValueFormat.text(try OptionalRange()) == "Unknown")
-        #expect(SpeciesValueFormat.text(0) == "0.0")
+        #expect(SpeciesValueFormat.text(0) == "0")
         #expect(SpeciesValueFormat.text(0) != "Unknown")
-        #expect(SpeciesValueFormat.text(try OptionalRange(min: 0, max: 0)) == "0.0–0.0")
+        #expect(SpeciesValueFormat.text(try OptionalRange(min: 0, max: 0)) == "0")
+    }
+
+    @Test func halfOpenMinRangeFormatsAsAtLeast() throws {
+        #expect(SpeciesValueFormat.text(try OptionalRange(min: 6.5, max: nil)) == "≥ 6.5")
+    }
+
+    @Test func halfOpenMaxRangeFormatsAsAtMost() throws {
+        #expect(SpeciesValueFormat.text(try OptionalRange(min: nil, max: 8)) == "≤ 8")
     }
 
     @Test func waterRangesDecodePHAndPartialBounds() throws {
@@ -54,7 +62,9 @@ struct SpeciesValueTests {
         #expect(water.ghDegrees?.max == 8)
         #expect(water.khDegrees == nil)
         #expect(water.tdsPpm == nil)
-        #expect(SpeciesValueFormat.text(water.tempC) == "22.0–26.0")
+        #expect(SpeciesValueFormat.text(water.tempC) == "22–26")
+        #expect(SpeciesValueFormat.text(water.pH) == "≥ 6.5")
+        #expect(SpeciesValueFormat.text(water.ghDegrees) == "≤ 8")
         #expect(SpeciesValueFormat.text(water.khDegrees) == "Unknown")
     }
 

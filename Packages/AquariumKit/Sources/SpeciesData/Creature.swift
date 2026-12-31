@@ -231,6 +231,9 @@ public enum SpeciesValueFormat {
 
     public static func text(_ value: Double?) -> String {
         guard let value else { return unknown }
+        if value.isFinite, value.rounded() == value, let integer = Int(exactly: value) {
+            return String(integer)
+        }
         return String(value)
     }
 
@@ -240,9 +243,11 @@ public enum SpeciesValueFormat {
         case (nil, nil):
             return unknown
         case (let min?, nil):
-            return text(min)
+            return "≥ \(text(min))"
         case (nil, let max?):
-            return text(max)
+            return "≤ \(text(max))"
+        case (let min?, let max?) where min == max:
+            return text(min)
         case (let min?, let max?):
             return "\(text(min))–\(text(max))"
         }

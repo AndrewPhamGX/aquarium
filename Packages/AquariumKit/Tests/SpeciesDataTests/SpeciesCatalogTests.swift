@@ -29,10 +29,15 @@ struct SpeciesCatalogTests {
             "amano-shrimp",
             "crystal-red-shrimp",
         ])
+        let neocaridinaIDs = ["cherry-shrimp", "blue-dream-shrimp", "yellow-shrimp"]
+        let neocaridinaGroups = neocaridinaIDs.compactMap { catalog.creature(id: $0)?.interbreedGroup }
+        #expect(neocaridinaGroups == ["neocaridina-davidi", "neocaridina-davidi", "neocaridina-davidi"])
+        #expect(Set(neocaridinaGroups).count == 1)
+        #expect(catalog.creature(id: "amano-shrimp")?.interbreedGroup == nil)
+        #expect(catalog.creature(id: "crystal-red-shrimp")?.interbreedGroup == nil)
         for creature in catalog.creatures {
             #expect(creature.valuesArePlaceholders)
             #expect(creature.sources.isEmpty)
-            #expect(creature.interbreedGroup == nil)
             #expect(creature.water.tempC?.min == nil)
             #expect(creature.water.tempC?.max == nil)
             #expect(creature.water.pH?.min == nil)
