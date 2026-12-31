@@ -7,7 +7,8 @@ struct SpeciesCatalogTests {
         let shrimp = try #require(catalog.creature(id: SpeciesCatalog.cherryShrimpID))
         #expect(shrimp.commonName == "Cherry shrimp")
         #expect(shrimp.scientificName == "Neocaridina davidi")
-        #expect(shrimp.genus == .neocaridina)
+        #expect(shrimp.genus == "Neocaridina")
+        #expect(shrimp.shrimpGenus == .neocaridina)
         #expect(shrimp.adultSizeIn == 1.25)
         #expect(shrimp.kind == .shrimp)
         #expect(shrimp.locomotion == .crawl)
@@ -16,8 +17,8 @@ struct SpeciesCatalogTests {
         #expect(catalog.creatures.count == 5)
         #expect(catalog.creatures.allSatisfy { $0.valuesArePlaceholders })
         #expect(catalog.creature(id: "amano-shrimp")?.adultSizeIn == 2)
-        #expect(catalog.creature(id: "amano-shrimp")?.genus == .caridina)
-        #expect(catalog.creature(id: "crystal-red-shrimp")?.genus == .caridina)
+        #expect(catalog.creature(id: "amano-shrimp")?.shrimpGenus == .caridina)
+        #expect(catalog.creature(id: "crystal-red-shrimp")?.shrimpGenus == .caridina)
     }
 
     @Test func bundledJSONDecodesAllFiveSpecies() throws {
@@ -53,5 +54,10 @@ struct SpeciesCatalogTests {
         }
         #expect(ShrimpLookCatalog.cherry.id == SpeciesCatalog.cherryShrimpID)
         #expect(ShrimpLookCatalog.crystalRed.id == "crystal-red-shrimp")
+        #expect(catalog.creature(id: "cherry-shrimp")?.shrimpGenus == .neocaridina)
+        #expect(catalog.creature(id: "blue-dream-shrimp")?.shrimpGenus == .neocaridina)
+        #expect(catalog.creature(id: "yellow-shrimp")?.shrimpGenus == .neocaridina)
+        #expect(catalog.creature(id: "amano-shrimp")?.shrimpGenus == .caridina)
+        #expect(catalog.creature(id: "crystal-red-shrimp")?.shrimpGenus == .caridina)
     }
 }

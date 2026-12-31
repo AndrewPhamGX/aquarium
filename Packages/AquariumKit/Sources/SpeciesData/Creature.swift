@@ -129,6 +129,7 @@ public enum CreatureError: Error, Equatable, Sendable {
     case appearanceDoesNotMatchKind
     case adultSizeDoesNotMatchLook
     case waterRangeMinGreaterThanMax
+    case scientificNameNeedsGenusAndSpecies
 }
 
 public enum ShrimpGenus: String, Codable, Sendable {
@@ -258,7 +259,6 @@ public struct Creature: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var commonName: String
     public var scientificName: String
-    public var genus: ShrimpGenus
     public var interbreedGroup: String?
     public var kind: CreatureKind
     public var locomotion: Locomotion
@@ -272,7 +272,6 @@ public struct Creature: Codable, Equatable, Identifiable, Sendable {
         id: String,
         commonName: String,
         scientificName: String,
-        genus: ShrimpGenus,
         interbreedGroup: String?,
         kind: CreatureKind,
         locomotion: Locomotion,
@@ -285,7 +284,6 @@ public struct Creature: Codable, Equatable, Identifiable, Sendable {
         self.id = id
         self.commonName = commonName
         self.scientificName = scientificName
-        self.genus = genus
         self.interbreedGroup = interbreedGroup
         self.kind = kind
         self.locomotion = locomotion
@@ -302,7 +300,6 @@ public struct Creature: Codable, Equatable, Identifiable, Sendable {
         id = try container.decode(String.self, forKey: .id)
         commonName = try container.decode(String.self, forKey: .commonName)
         scientificName = try container.decode(String.self, forKey: .scientificName)
-        genus = try container.decode(ShrimpGenus.self, forKey: .genus)
         interbreedGroup = try container.decodeIfPresent(String.self, forKey: .interbreedGroup)
         kind = try container.decode(CreatureKind.self, forKey: .kind)
         locomotion = try container.decode(Locomotion.self, forKey: .locomotion)
@@ -318,6 +315,14 @@ public struct Creature: Codable, Equatable, Identifiable, Sendable {
         String(format: "%.2f in adult size", adultSizeIn)
     }
 
+    public var genus: String {
+        scientificName.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+    }
+
+    public var shrimpGenus: ShrimpGenus? {
+        ShrimpGenus(rawValue: genus.lowercased())
+    }
+
     private func validate() throws {
         switch (kind, appearance) {
         case (.fish, .fish), (.shrimp, .shrimp):
@@ -327,6 +332,10 @@ public struct Creature: Codable, Equatable, Identifiable, Sendable {
         }
         guard appearance.lengthIn == adultSizeIn else {
             throw CreatureError.adultSizeDoesNotMatchLook
+        }
+        let words = scientificName.split(whereSeparator: \.isWhitespace)
+        guard words.count >= 2 else {
+            throw CreatureError.scientificNameNeedsGenusAndSpecies
         }
         try water.validate()
     }
