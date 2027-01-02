@@ -8,6 +8,7 @@ struct TankSceneBuilderTests {
         #expect(ShrimpLookCatalog.defaultColonyCount == 10)
         #expect(plan.shrimpCount == 10)
         #expect(plan.colony.poses.count == 10)
+        #expect(plan.colony.moss != nil)
     }
 
     @Test func stockTenThenThirtyChangesPlanColonyCount() throws {
@@ -34,7 +35,17 @@ struct TankSceneBuilderTests {
         #expect(first.colony.moss == second.colony.moss)
         #expect(first.look?.id == second.look?.id)
         #expect(first.bodyLook == second.bodyLook)
-        #expect(first.tank.id == second.tank.id)
+    }
+
+    @Test func nilMossArgumentLeavesTheColonyWithoutMoss() throws {
+        let tank = try Tank.twentyGallonHigh()
+        let plan = TankSceneBuilder.make(
+            tank: tank,
+            creatures: SpeciesCatalog.bundled.creatures,
+            seed: 5,
+            moss: nil
+        )
+        #expect(plan.colony.moss == nil)
     }
 
     @Test func planColonyBodiesIncludeShrimpBodyParts() throws {

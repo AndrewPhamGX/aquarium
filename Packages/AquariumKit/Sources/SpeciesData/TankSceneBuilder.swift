@@ -1,10 +1,10 @@
 import Foundation
 
 public struct TankScenePlan: Sendable {
-    public var tank: Tank
-    public var look: Creature?
-    public var bodyLook: ShrimpLook?
-    public var colony: ShrimpColony
+    public let tank: Tank
+    public let look: Creature?
+    public let bodyLook: ShrimpLook?
+    public let colony: ShrimpColony
 
     public var shrimpCount: Int { colony.poses.count }
 }
@@ -23,7 +23,8 @@ public enum TankSceneBuilder {
     public static func make(
         tank: Tank,
         creatures: [Creature],
-        seed: UInt64 = UInt64.random(in: UInt64.min...UInt64.max)
+        seed: UInt64 = UInt64.random(in: UInt64.min...UInt64.max),
+        moss: MossClump? = .starter
     ) -> TankScenePlan {
         let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
         let species = tank.stock.filter { $0.count > 0 }.map(\.speciesId)
@@ -36,7 +37,6 @@ public enum TankSceneBuilder {
             looks.append(contentsOf: Array(repeating: creature, count: item.count))
         }
 
-        let moss = MossClump.starter
         let lead = looks.first
         let bodyLook = lead.map(shrimpLook)
         let colony = ShrimpColony(

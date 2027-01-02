@@ -26,8 +26,10 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-        let surface = AquariumSurface(tank: tank, moss: plan.colony.moss)
-        root.addChild(makeMoss(surface: surface))
+        if let moss = plan.colony.moss {
+            let surface = AquariumSurface(tank: tank, moss: moss)
+            root.addChild(makeMoss(surface: surface, moss: moss))
+        }
 
         // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
         let colony = plan.colony
@@ -181,8 +183,7 @@ public enum Scene3D {
     }
 
     @MainActor
-    private static func makeMoss(surface: AquariumSurface) -> Entity {
-        let moss = surface.moss ?? .starter
+    private static func makeMoss(surface: AquariumSurface, moss: MossClump) -> Entity {
         let entity = ModelEntity(
             mesh: mossMesh(surface: surface, moss: moss),
             materials: [mossMaterial()]
