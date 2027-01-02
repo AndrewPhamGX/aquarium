@@ -86,7 +86,7 @@ struct VirtualTankView: View {
     }
 
     private func apply(_ orbit: OrbitCamera, to camera: PerspectiveCamera) {
-        let position = orbit.position
+        let position = orbit.position(for: tank)
         camera.look(
             at: [
                 Float(orbit.target.x),

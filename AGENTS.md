@@ -89,6 +89,16 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Cause: Scene3D does not compile in the Linux suite, so the test asserted a stand-in and the name overclaimed.
     - Fix: Name the test for the code it actually runs. If the check needs built entities, run it where Scene3D compiles. Do not add an unused entity-count API as coverage.
 
+18. **The portrait start view crops the tank**
+    - Symptom: The fit test passed while a tall tank's top corners sat outside the view.
+    - Cause: Start distance used only projected width, and the visibility check ignored y.
+    - Fix: Start distance is the farther of the width fit and the height fit. Each fit keeps that axis at most 84% of the view and keeps every corner inside the view on that axis.
+
+19. **Zooming back in does not restore the pitch**
+    - Symptom: After zooming out near the floor, zooming back in leaves the camera at the raised pitch.
+    - Cause: Clamp wrote the floor pitch over the pitch the user chose.
+    - Fix: Keep the chosen pitch, and apply the floor clamp only to the drawn camera.
+
 ## Security
 
 1. **API keys or tokens in the repo**
