@@ -53,6 +53,45 @@ struct OrbitCameraTests {
         #expect(camera.userPitch == chosen)
     }
 
+    @Test func sidewaysDragThatDriftsOffAxisKeepsPitchLocked() throws {
+        let tank = try Tank.twentyGallonHigh()
+        var camera = OrbitCamera.start(for: tank)
+        let startDistance = camera.distance
+        let nearFloor = OrbitCamera.minimumPitch(distance: camera.distance, tank: tank) + 0.02
+        camera.orbit(deltaYaw: 0, deltaPitch: nearFloor - camera.userPitch, tank: tank)
+        let chosen = camera.userPitch
+        camera.zoom(scale: 0.2, tank: tank)
+        #expect(camera.drawnPitch(for: tank) > chosen + 1e-6)
+
+        var lock = DragAxisLock()
+        let drawn = camera.drawnPitch(for: tank)
+        let frames = [(8.0, 0.4), (7.0, 1.2), (6.0, 1.8), (5.0, 2.2)]
+        for (dx, dy) in frames {
+            let pitch = lock.pitchDelta(dx: dx, dy: dy)
+            camera.orbit(deltaYaw: -dx * 0.01, deltaPitch: pitch * 0.01, tank: tank)
+            #expect(camera.userPitch == chosen)
+            #expect(abs(camera.drawnPitch(for: tank) - drawn) <= 1e-12)
+        }
+
+        camera.zoom(scale: camera.distance / startDistance, tank: tank)
+        #expect(abs(camera.drawnPitch(for: tank) - chosen) <= 1e-12)
+        #expect(camera.userPitch == chosen)
+    }
+
+    @Test func upwardDragAtTheFloorRaisesPitchAfterTheAxisDecision() throws {
+        let tank = try Tank.twentyGallonHigh()
+        var camera = OrbitCamera.start(for: tank)
+        camera.orbit(deltaYaw: 0, deltaPitch: -2, tank: tank)
+        let floorPitch = camera.drawnPitch(for: tank)
+        var lock = DragAxisLock()
+        let frames = [(0.4, 4.0), (0.6, 4.0), (0.5, 4.0)]
+        for (dx, dy) in frames {
+            let pitch = lock.pitchDelta(dx: dx, dy: dy)
+            camera.orbit(deltaYaw: -dx * 0.01, deltaPitch: pitch * 0.01, tank: tank)
+        }
+        #expect(camera.drawnPitch(for: tank) > floorPitch + 1e-6)
+    }
+
     @Test func sidewaysDragAfterZoomOutKeepsTheChosenPitch() throws {
         let tank = try Tank.twentyGallonHigh()
         var camera = OrbitCamera.start(for: tank)

@@ -11,6 +11,7 @@ struct VirtualTankView: View {
     @State private var cameraEntity = PerspectiveCamera()
     @State private var orbit: OrbitCamera
     @State private var lastDrag = CGSize.zero
+    @State private var axisLock = DragAxisLock()
     @State private var pinchStartDistance: Double?
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var isZooming = false
@@ -44,12 +45,14 @@ struct VirtualTankView: View {
         .onChange(of: dragTranslation) { _, translation in
             if translation == .zero {
                 lastDrag = .zero
+                axisLock.reset()
             }
         }
         .onChange(of: isZooming) { _, zooming in
             if !zooming {
                 pinchStartDistance = nil
                 lastDrag = dragTranslation
+                axisLock.reset()
             }
         }
     }
@@ -64,7 +67,8 @@ struct VirtualTankView: View {
                 let dy = value.translation.height - lastDrag.height
                 lastDrag = value.translation
                 guard !isZooming else { return }
-                orbit.orbit(deltaYaw: Double(-dx) * 0.01, deltaPitch: Double(dy) * 0.01, tank: tank)
+                let pitch = axisLock.pitchDelta(dx: Double(dx), dy: Double(dy))
+                orbit.orbit(deltaYaw: Double(-dx) * 0.01, deltaPitch: pitch * 0.01, tank: tank)
                 apply(orbit, to: cameraEntity)
             }
     }

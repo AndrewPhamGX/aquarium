@@ -105,9 +105,9 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Fix: Orbit clamps the chosen pitch to the floor minimum. Zoom leaves the chosen pitch alone so zooming back in restores it.
 
 21. **A sideways drag forgets the chosen pitch**
-    - Symptom: After zooming out near the floor, a sideways drag makes zooming back in keep the raised pitch.
-    - Cause: Orbit clamped the chosen pitch to the floor even when the drag did not change pitch.
-    - Fix: Clamp the chosen pitch to the floor only when the drag changes pitch.
+    - Symptom: After zooming out near the floor, a mostly sideways drag with a little finger wobble makes zooming back in keep the raised pitch.
+    - Cause: Each frame treated any nonzero vertical wobble as a pitch change and clamped the chosen pitch to the floor.
+    - Fix: Decide the drag axis once after the finger has moved 10 pt. If `|dy| < 0.5 * |dx|`, lock that drag to yaw until the finger lifts.
 
 ## Security
 
