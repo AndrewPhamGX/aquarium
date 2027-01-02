@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SpeciesData
 
@@ -34,14 +35,68 @@ struct OrbitCameraTests {
         #expect(camera.distance <= OrbitCamera.maximumDistance(for: tank) + 1e-12)
     }
 
-    @Test func startCameraIsCloserThanTheOldPoseAndFillsAboutSeventyPercent() throws {
-        let tank = try Tank.twentyGallonHigh()
+    @Test func portraitStartViewFitsFiveTenAndTwentyGallonTanks() throws {
+        let tanks = [
+            try Tank.fiveGallon(),
+            try Tank(name: "10 gal", lengthIn: 20, widthIn: 10, heightIn: 12, waterType: .freshwater),
+            try Tank.twentyGallonHigh(),
+        ]
+        let aspect = 9.0 / 19.5
+        for tank in tanks {
+            let camera = OrbitCamera.start(for: tank)
+            let projection = projectedTank(camera: camera, tank: tank, aspect: aspect)
+            #expect(projection.endsVisible)
+            #expect(projection.widthFraction <= 0.84 + 1e-9)
+            let unclamped = OrbitCamera.unclampedStartDistance(for: tank)
+            let minimum = OrbitCamera.minimumDistance(for: tank)
+            if unclamped + 1e-9 < minimum {
+                #expect(abs(camera.distance - minimum) <= 1e-9)
+            } else {
+                #expect(projection.widthFraction >= 0.82 - 1e-9)
+            }
+        }
+    }
+
+    @Test func tallTankStartDistanceUsesTheMinimumClampAndStillFits() throws {
+        let tank = try Tank(name: "tall", lengthIn: 6, widthIn: 6, heightIn: 48, waterType: .freshwater)
+        let unclamped = OrbitCamera.unclampedStartDistance(for: tank)
+        let minimum = OrbitCamera.minimumDistance(for: tank)
+        #expect(unclamped < minimum)
         let camera = OrbitCamera.start(for: tank)
-        let oldTargetY = TankLayout.meters(fromInches: tank.heightIn) * 0.45
-        let oldDistance = (0.85 * 0.85 + (0.55 - oldTargetY) * (0.55 - oldTargetY) + 1.05 * 1.05).squareRoot()
-        #expect(camera.distance < oldDistance)
-        #expect(camera.distance + 1e-12 >= OrbitCamera.minimumDistance(for: tank))
-        #expect(abs(OrbitCamera.floorFillFraction(for: tank, camera: camera) - OrbitCamera.startFloorFill) <= 0.02)
-        #expect(camera.position.y > OrbitCamera.floorYMeters(for: tank) + OrbitCamera.floorClearanceMeters)
+        #expect(abs(camera.distance - minimum) <= 1e-9)
+        let projection = projectedTank(camera: camera, tank: tank, aspect: 9.0 / 19.5)
+        #expect(projection.endsVisible)
+        #expect(projection.widthFraction <= 0.84 + 1e-9)
+    }
+
+    private func projectedTank(camera: OrbitCamera, tank: Tank, aspect: Double) -> (widthFraction: Double, endsVisible: Bool) {
+        let length = TankLayout.meters(fromInches: tank.lengthIn)
+        let width = TankLayout.meters(fromInches: tank.widthIn)
+        let height = TankLayout.meters(fromInches: tank.heightIn)
+        let corners = [
+            SurfaceVec3(x: -length / 2, y: 0, z: -width / 2),
+            SurfaceVec3(x: length / 2, y: 0, z: -width / 2),
+            SurfaceVec3(x: -length / 2, y: 0, z: width / 2),
+            SurfaceVec3(x: length / 2, y: 0, z: width / 2),
+            SurfaceVec3(x: -length / 2, y: height, z: -width / 2),
+            SurfaceVec3(x: length / 2, y: height, z: -width / 2),
+            SurfaceVec3(x: -length / 2, y: height, z: width / 2),
+            SurfaceVec3(x: length / 2, y: height, z: width / 2),
+        ]
+        let eye = camera.position
+        let forward = (camera.target - eye).normalized()
+        let right = forward.cross(SurfaceVec3(x: 0, y: 1, z: 0)).normalized()
+        let halfHorizontal = tan(atan(tan(60.0 * .pi / 360) * aspect))
+        var minX = Double.infinity
+        var maxX = -Double.infinity
+        for corner in corners {
+            let relative = corner - eye
+            let depth = relative.dot(forward)
+            guard depth > 1e-6 else { return (2, false) }
+            let ndcX = relative.dot(right) / depth / halfHorizontal
+            minX = min(minX, ndcX)
+            maxX = max(maxX, ndcX)
+        }
+        return ((maxX - minX) / 2, minX >= -1 && maxX <= 1)
     }
 }

@@ -7,7 +7,9 @@ public struct OrbitCamera: Equatable, Sendable {
     public var target: SurfaceVec3
 
     public static let verticalFOVDegrees = 60.0
-    public static let startFloorFill = 0.70
+    public static let portraitAspect = 9.0 / 19.5
+    public static let startProjectedWidth = 0.84
+    public static let startPitch = 25.0 * .pi / 180
     public static let floorClearanceMeters = 0.02
     public static let nearPlaneMarginMeters = 0.08
     public static let maxPitch = Double.pi / 2 - 0.08
@@ -30,9 +32,9 @@ public struct OrbitCamera: Equatable, Sendable {
 
     public static func start(for tank: Tank) -> OrbitCamera {
         var camera = OrbitCamera(
-            yaw: atan2(0.85, 1.05),
-            pitch: 0.32,
-            distance: startDistance(for: tank),
+            yaw: 0,
+            pitch: startPitch,
+            distance: unclampedStartDistance(for: tank),
             target: lookTarget(for: tank)
         )
         camera.clamp(to: tank)
@@ -47,10 +49,23 @@ public struct OrbitCamera: Equatable, Sendable {
         )
     }
 
-    public static func startDistance(for tank: Tank) -> Double {
-        let length = TankLayout.meters(fromInches: tank.lengthIn)
-        let halfVFOV = verticalFOVDegrees * .pi / 360
-        return (length / startFloorFill) / (2 * tan(halfVFOV))
+    public static func horizontalFOVRadians(aspect: Double = portraitAspect) -> Double {
+        2 * atan(tan(verticalFOVDegrees * .pi / 360) * aspect)
+    }
+
+    public static func unclampedStartDistance(for tank: Tank) -> Double {
+        var low = 0.05
+        var high = 8.0
+        for _ in 0..<40 {
+            let mid = (low + high) / 2
+            let camera = OrbitCamera(yaw: 0, pitch: startPitch, distance: mid, target: lookTarget(for: tank))
+            if projectedWidthFraction(camera: camera, tank: tank, aspect: portraitAspect) > startProjectedWidth {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        return (low + high) / 2
     }
 
     public static func minimumDistance(for tank: Tank) -> Double {
@@ -60,7 +75,7 @@ public struct OrbitCamera: Equatable, Sendable {
     }
 
     public static func maximumDistance(for tank: Tank) -> Double {
-        max(startDistance(for: tank) * 2.4, minimumDistance(for: tank) + 0.5)
+        max(unclampedStartDistance(for: tank) * 2.4, minimumDistance(for: tank) + 0.5)
     }
 
     public static func floorYMeters(for tank: Tank) -> Double {
@@ -74,11 +89,33 @@ public struct OrbitCamera: Equatable, Sendable {
         return asin(min(1, max(-1, sine)))
     }
 
-    public static func floorFillFraction(for tank: Tank, camera: OrbitCamera) -> Double {
-        let length = TankLayout.meters(fromInches: tank.lengthIn)
-        let halfVFOV = verticalFOVDegrees * .pi / 360
-        let visibleHeight = 2 * camera.distance * tan(halfVFOV)
-        return length / max(visibleHeight, 1e-6)
+    public static func projectedWidthFraction(camera: OrbitCamera, tank: Tank, aspect: Double) -> Double {
+        let bounds = TankLayout.outerBoundsMeters(for: tank)
+        let corners = [
+            SurfaceVec3(x: -bounds.length / 2, y: 0, z: -bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: 0, z: -bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: 0, z: bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: 0, z: bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: bounds.height, z: -bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: bounds.height, z: -bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: bounds.height, z: bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: bounds.height, z: bounds.width / 2),
+        ]
+        let eye = camera.position
+        let forward = (camera.target - eye).normalized()
+        let right = forward.cross(SurfaceVec3(x: 0, y: 1, z: 0)).normalized()
+        let halfWidth = tan(horizontalFOVRadians(aspect: aspect) / 2)
+        var minX = Double.infinity
+        var maxX = -Double.infinity
+        for corner in corners {
+            let relative = corner - eye
+            let depth = relative.dot(forward)
+            guard depth > 1e-6 else { continue }
+            let ndcX = relative.dot(right) / depth / halfWidth
+            minX = min(minX, ndcX)
+            maxX = max(maxX, ndcX)
+        }
+        return (maxX - minX) / 2
     }
 
     public mutating func clamp(to tank: Tank) {

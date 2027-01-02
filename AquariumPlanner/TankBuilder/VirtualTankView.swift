@@ -8,10 +8,12 @@ struct VirtualTankView: View {
     let creatures: [Creature]
 
     @State private var updateSubscription: EventSubscription?
-    @State private var cameraEntity: PerspectiveCamera?
+    @State private var cameraEntity = PerspectiveCamera()
     @State private var orbit: OrbitCamera
     @State private var lastDrag = CGSize.zero
     @State private var pinchStartDistance: Double?
+    @GestureState private var dragTranslation = CGSize.zero
+    @GestureState private var isZooming = false
 
     init(tank: Tank, creatures: [Creature]) {
         self.tank = tank
@@ -26,53 +28,60 @@ struct VirtualTankView: View {
 
             let root = Scene3D.makeRoot(from: TankSceneBuilder.make(tank: tank, creatures: creatures))
             content.add(root)
-            content.cameraTarget = root
 
-            let camera = PerspectiveCamera()
-            apply(orbit, to: camera)
-            content.add(camera)
-            cameraEntity = camera
+            cameraEntity.camera.fieldOfViewInDegrees = Float(OrbitCamera.verticalFOVDegrees)
+            cameraEntity.camera.fieldOfViewOrientation = .vertical
+            apply(orbit, to: cameraEntity)
+            content.add(cameraEntity)
 
             updateSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 Scene3D.updateCrawling(in: root, deltaTime: event.deltaTime)
             }
-        } update: { _ in
-            if let cameraEntity {
-                apply(orbit, to: cameraEntity)
-            }
         }
         .realityViewCameraControls(.none)
-        .gesture(orbitGesture)
-        .simultaneousGesture(zoomGesture)
+        .gesture(ExclusiveGesture(zoomGesture, orbitGesture))
         .background(Color(white: 0.08))
+        .onChange(of: dragTranslation) { _, translation in
+            if translation == .zero {
+                lastDrag = .zero
+            }
+        }
+        .onChange(of: isZooming) { _, zooming in
+            if !zooming {
+                pinchStartDistance = nil
+            }
+        }
     }
 
     private var orbitGesture: some Gesture {
         DragGesture()
+            .updating($dragTranslation) { value, state, _ in
+                state = value.translation
+            }
             .onChanged { value in
+                guard !isZooming else { return }
                 let dx = value.translation.width - lastDrag.width
                 let dy = value.translation.height - lastDrag.height
                 lastDrag = value.translation
                 orbit.orbit(deltaYaw: Double(-dx) * 0.01, deltaPitch: Double(dy) * 0.01, tank: tank)
-            }
-            .onEnded { _ in
-                lastDrag = .zero
+                apply(orbit, to: cameraEntity)
             }
     }
 
     private var zoomGesture: some Gesture {
-        MagnificationGesture()
-            .onChanged { scale in
+        MagnifyGesture()
+            .updating($isZooming) { _, state, _ in
+                state = true
+            }
+            .onChanged { value in
                 if pinchStartDistance == nil {
                     pinchStartDistance = orbit.distance
                 }
                 if let pinchStartDistance {
                     orbit.distance = pinchStartDistance
-                    orbit.zoom(scale: Double(scale), tank: tank)
+                    orbit.zoom(scale: Double(value.magnification), tank: tank)
+                    apply(orbit, to: cameraEntity)
                 }
-            }
-            .onEnded { _ in
-                pinchStartDistance = nil
             }
     }
 
