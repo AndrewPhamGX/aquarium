@@ -10,12 +10,13 @@ public enum Scene3D {
     public static let shrimpName = "shrimp"
 
     @MainActor
-    public static func makeScene(tank: Tank, creatures: [Creature]) -> Entity {
+    public static func makeRoot(from plan: TankScenePlan) -> Entity {
         CrawlComponent.registerComponent()
 
         let root = Entity()
         root.name = rootName
 
+        let tank = plan.tank
         let bounds = TankLayout.outerBoundsMeters(for: tank)
         let length = Float(bounds.length)
         let height = Float(bounds.height)
@@ -25,46 +26,24 @@ public enum Scene3D {
         root.addChild(makeGlass(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeWater(length: length, height: height, width: width, thickness: glass))
         root.addChild(makeSubstrate(length: length, width: width, thickness: glass))
-        let surface = AquariumSurface(tank: tank, moss: .starter)
-        if surface.moss != nil {
-            root.addChild(makeMoss(surface: surface))
-        }
+        let surface = AquariumSurface(tank: tank, moss: plan.colony.moss)
+        root.addChild(makeMoss(surface: surface))
 
         // TODO: Give each shrimp its own simulation body so mixed stock can share a tank.
-        let creaturesByID = Dictionary(uniqueKeysWithValues: creatures.map { ($0.id, $0) })
-        let species = tank.stock.filter { $0.count > 0 }.map(\.speciesId)
-        if Set(species).count > 1 {
-            print("Scene3D draws only the first stocked species.")
-        }
-        let firstSpecies = species.first
-        var looks: [Creature] = []
-        for item in tank.stock where item.speciesId == firstSpecies {
-            guard item.count > 0, let creature = creaturesByID[item.speciesId] else {
-                continue
-            }
-            looks.append(contentsOf: Array(repeating: creature, count: item.count))
-        }
-        let lead = looks.first ?? ShrimpLookCatalog.cherry
-        let body = shrimpLook(lead)
-        let colony = ShrimpColony(
-            count: looks.count,
-            tank: tank,
-            lengthIn: lead.adultSizeIn,
-            locomotion: lead.locomotion,
-            moss: surface.moss,
-            seed: UInt64.random(in: UInt64.min...UInt64.max),
-            look: body
-        )
-        let meshes = ShrimpMeshes(look: body)
+        let colony = plan.colony
+        let looks = Array(repeating: plan.look ?? ShrimpLookCatalog.cherry, count: plan.shrimpCount)
         var shrimpEntities: [Entity] = []
         var partEntities: [[String: Entity]] = []
-        for index in colony.poses.indices {
-            let made = makeShrimp(look: lead, meshes: meshes)
-            made.entity.name = "\(shrimpName)-\(index)"
-            apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
-            root.addChild(made.entity)
-            shrimpEntities.append(made.entity)
-            partEntities.append(made.parts)
+        if let lead = plan.look, let body = plan.bodyLook {
+            let meshes = ShrimpMeshes(look: body)
+            for index in colony.poses.indices {
+                let made = makeShrimp(look: lead, meshes: meshes)
+                made.entity.name = "\(shrimpName)-\(index)"
+                apply(pose: colony.poses[index], to: made.entity, body: colony.body(for: colony.poses[index]), parts: made.parts)
+                root.addChild(made.entity)
+                shrimpEntities.append(made.entity)
+                partEntities.append(made.parts)
+            }
         }
         root.components.set(CrawlComponent(colony: colony, looks: looks, shrimp: shrimpEntities, parts: partEntities))
         return root
@@ -103,7 +82,7 @@ public enum Scene3D {
     private static func makeShrimp(look: Creature, meshes: ShrimpMeshes) -> (entity: Entity, parts: [String: Entity]) {
         let shrimp = Entity()
         var parts: [String: Entity] = [:]
-        let bodyLook = shrimpLook(look)
+        let bodyLook = TankSceneBuilder.shrimpLook(look)
         let body = ShrimpBody.make(look: bodyLook, lengthIn: look.adultSizeIn, antennaAngle: 0, tailCurl: 0)
         for part in body.parts {
             let material: PhysicallyBasedMaterial
@@ -152,16 +131,6 @@ public enum Scene3D {
             parts[part.name] = entity
         }
         return (shrimp, parts)
-    }
-
-    private static func shrimpLook(_ creature: Creature) -> ShrimpLook {
-        if case .shrimp(let look) = creature.appearance {
-            return look
-        }
-        if case .shrimp(let look) = ShrimpLookCatalog.cherry.appearance {
-            return look
-        }
-        preconditionFailure("Cherry shrimp look is required.")
     }
 
     @MainActor
