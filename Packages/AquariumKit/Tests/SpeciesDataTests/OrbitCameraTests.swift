@@ -6,19 +6,27 @@ struct OrbitCameraTests {
     @Test func pitchClampKeepsTheDrawnCameraAboveTheFloorClearance() throws {
         let tank = try Tank.twentyGallonHigh()
         var camera = OrbitCamera.start(for: tank)
-        camera.pitch = -1.2
-        camera.clamp(to: tank)
+        camera.orbit(deltaYaw: 0, deltaPitch: -2, tank: tank)
         let floor = OrbitCamera.floorYMeters(for: tank) + OrbitCamera.floorClearanceMeters
+        let minPitch = OrbitCamera.minimumPitch(distance: camera.distance, tank: tank)
         #expect(camera.position(for: tank).y + 1e-12 >= floor)
-        #expect(camera.drawnPitch(for: tank) + 1e-12 >= OrbitCamera.minimumPitch(distance: camera.distance, tank: tank))
-        #expect(camera.userPitch == -1.2)
+        #expect(camera.drawnPitch(for: tank) + 1e-12 >= minPitch)
+        #expect(abs(camera.userPitch - minPitch) <= 1e-12)
+    }
+
+    @Test func draggingUpAfterTheFloorClampRaisesTheDrawnPitch() throws {
+        let tank = try Tank.twentyGallonHigh()
+        var camera = OrbitCamera.start(for: tank)
+        camera.orbit(deltaYaw: 0, deltaPitch: -2, tank: tank)
+        let floorPitch = camera.drawnPitch(for: tank)
+        camera.orbit(deltaYaw: 0, deltaPitch: 0.05, tank: tank)
+        #expect(camera.drawnPitch(for: tank) > floorPitch + 1e-6)
     }
 
     @Test func pitchClampKeepsTheCameraFromFlippingOverTheTop() throws {
         let tank = try Tank.twentyGallonHigh()
         var camera = OrbitCamera.start(for: tank)
-        camera.pitch = .pi
-        camera.clamp(to: tank)
+        camera.orbit(deltaYaw: 0, deltaPitch: .pi, tank: tank)
         #expect(camera.drawnPitch(for: tank) <= OrbitCamera.maxPitch + 1e-12)
         #expect(camera.drawnPitch(for: tank) < .pi / 2)
         #expect(camera.position(for: tank).y > camera.target.y)
@@ -87,44 +95,49 @@ struct OrbitCameraTests {
         #expect(projection.cornersVisible)
         #expect(projection.widthFraction <= 0.84 + 1e-9)
         #expect(projection.heightFraction <= 0.84 + 1e-9)
+        #expect(projection.heightFraction >= 0.82 - 1e-9)
         #expect(camera.distance + 1e-9 >= OrbitCamera.minimumDistance(for: tank))
         #expect(camera.distance <= OrbitCamera.maximumDistance(for: tank) + 1e-9)
     }
 
-    @Test func projectedWidthFractionFailsWhenEveryCornerIsBehindTheCamera() throws {
+    @Test func projectedWidthFractionFailsWhenACornerIsBehindTheCamera() throws {
         let tank = try Tank.twentyGallonHigh()
-        var camera = OrbitCamera.start(for: tank)
-        camera.distance = 0.001
-        camera.clamp(to: tank)
-        let behind = OrbitCamera(
-            yaw: camera.yaw,
-            pitch: camera.drawnPitch(for: tank),
-            distance: camera.distance,
-            target: camera.target
+        let camera = OrbitCamera(
+            yaw: 0,
+            pitch: OrbitCamera.startPitch,
+            distance: 0.12,
+            target: OrbitCamera.lookTarget(for: tank)
         )
-        let eye = behind.position
-        let away = OrbitCamera(
-            yaw: behind.yaw + .pi,
-            pitch: behind.pitch,
-            distance: behind.distance,
-            target: eye
-        )
-        #expect(OrbitCamera.projectedWidthFraction(camera: away, tank: tank, aspect: 9.0 / 19.5) >= 2)
+        let bounds = TankLayout.outerBoundsMeters(for: tank)
+        let eye = camera.position(for: tank)
+        let forward = (camera.target - eye).normalized()
+        let corners = [
+            SurfaceVec3(x: -bounds.length / 2, y: 0, z: -bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: 0, z: -bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: 0, z: bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: 0, z: bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: bounds.height, z: -bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: bounds.height, z: -bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: bounds.height, z: bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: bounds.height, z: bounds.width / 2),
+        ]
+        let depths = corners.map { ($0 - eye).dot(forward) }
+        #expect(depths.contains { $0 <= 1e-6 })
+        #expect(depths.contains { $0 > 1e-6 })
+        #expect(OrbitCamera.projectedWidthFraction(camera: camera, tank: tank, aspect: 9.0 / 19.5) >= 2)
     }
 
     private func projectedTank(camera: OrbitCamera, tank: Tank, aspect: Double) -> (widthFraction: Double, heightFraction: Double, cornersVisible: Bool) {
-        let length = TankLayout.meters(fromInches: tank.lengthIn)
-        let width = TankLayout.meters(fromInches: tank.widthIn)
-        let height = TankLayout.meters(fromInches: tank.heightIn)
+        let bounds = TankLayout.outerBoundsMeters(for: tank)
         let corners = [
-            SurfaceVec3(x: -length / 2, y: 0, z: -width / 2),
-            SurfaceVec3(x: length / 2, y: 0, z: -width / 2),
-            SurfaceVec3(x: -length / 2, y: 0, z: width / 2),
-            SurfaceVec3(x: length / 2, y: 0, z: width / 2),
-            SurfaceVec3(x: -length / 2, y: height, z: -width / 2),
-            SurfaceVec3(x: length / 2, y: height, z: -width / 2),
-            SurfaceVec3(x: -length / 2, y: height, z: width / 2),
-            SurfaceVec3(x: length / 2, y: height, z: width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: 0, z: -bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: 0, z: -bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: 0, z: bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: 0, z: bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: bounds.height, z: -bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: bounds.height, z: -bounds.width / 2),
+            SurfaceVec3(x: -bounds.length / 2, y: bounds.height, z: bounds.width / 2),
+            SurfaceVec3(x: bounds.length / 2, y: bounds.height, z: bounds.width / 2),
         ]
         let eye = camera.position(for: tank)
         let forward = (camera.target - eye).normalized()

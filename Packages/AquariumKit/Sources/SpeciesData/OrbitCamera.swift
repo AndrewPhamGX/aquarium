@@ -15,11 +15,6 @@ public struct OrbitCamera: Equatable, Sendable {
     public static let nearPlaneMarginMeters = 0.08
     public static let maxPitch = Double.pi / 2 - 0.08
 
-    public var pitch: Double {
-        get { userPitch }
-        set { userPitch = newValue }
-    }
-
     public init(yaw: Double, pitch: Double, distance: Double, target: SurfaceVec3) {
         self.yaw = yaw
         self.userPitch = pitch
@@ -33,14 +28,7 @@ public struct OrbitCamera: Equatable, Sendable {
     }
 
     public func position(for tank: Tank) -> SurfaceVec3 {
-        position(pitch: drawnPitch(for: tank))
-    }
-
-    public var position: SurfaceVec3 {
-        position(pitch: userPitch)
-    }
-
-    private func position(pitch: Double) -> SurfaceVec3 {
+        let pitch = drawnPitch(for: tank)
         let cosPitch = cos(pitch)
         return SurfaceVec3(
             x: target.x + distance * cosPitch * sin(yaw),
@@ -63,7 +51,7 @@ public struct OrbitCamera: Equatable, Sendable {
     public static func lookTarget(for tank: Tank) -> SurfaceVec3 {
         SurfaceVec3(
             x: 0,
-            y: TankLayout.meters(fromInches: tank.heightIn) * 0.45,
+            y: TankLayout.meters(fromInches: tank.heightIn) * 0.5,
             z: 0
         )
     }
@@ -138,7 +126,7 @@ public struct OrbitCamera: Equatable, Sendable {
     private static func projectedFraction(camera: OrbitCamera, tank: Tank, aspect: Double) -> (width: Double, height: Double, minX: Double, maxX: Double, minY: Double, maxY: Double) {
         let bounds = TankLayout.outerBoundsMeters(for: tank)
         let corners = tankCorners(bounds)
-        let eye = camera.position
+        let eye = camera.position(for: tank)
         let forward = (camera.target - eye).normalized()
         let right = forward.cross(SurfaceVec3(x: 0, y: 1, z: 0)).normalized()
         let up = right.cross(forward)
@@ -148,12 +136,10 @@ public struct OrbitCamera: Equatable, Sendable {
         var maxX = -Double.infinity
         var minY = Double.infinity
         var maxY = -Double.infinity
-        var seen = false
         for corner in corners {
             let relative = corner - eye
             let depth = relative.dot(forward)
-            guard depth > 1e-6 else { continue }
-            seen = true
+            guard depth > 1e-6 else { return (2, 2, -2, 2, -2, 2) }
             let ndcX = relative.dot(right) / depth / halfWidth
             let ndcY = relative.dot(up) / depth / halfHeight
             minX = min(minX, ndcX)
@@ -161,7 +147,6 @@ public struct OrbitCamera: Equatable, Sendable {
             minY = min(minY, ndcY)
             maxY = max(maxY, ndcY)
         }
-        guard seen else { return (2, 2, -2, 2, -2, 2) }
         return ((maxX - minX) / 2, (maxY - minY) / 2, minX, maxX, minY, maxY)
     }
 
@@ -189,6 +174,8 @@ public struct OrbitCamera: Equatable, Sendable {
         yaw += deltaYaw
         userPitch += deltaPitch
         clamp(to: tank)
+        let minPitch = Self.minimumPitch(distance: distance, tank: tank)
+        userPitch = min(max(userPitch, minPitch), Self.maxPitch)
     }
 
     public mutating func zoom(scale: Double, tank: Tank) {
