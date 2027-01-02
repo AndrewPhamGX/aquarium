@@ -104,6 +104,11 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Cause: Orbit stored a pitch below the floor clamp, so the drawn camera stayed at the floor until the stored pitch rose back above it.
     - Fix: Orbit clamps the chosen pitch to the floor minimum. Zoom leaves the chosen pitch alone so zooming back in restores it.
 
+21. **A sideways drag forgets the chosen pitch**
+    - Symptom: After zooming out near the floor, a sideways drag makes zooming back in keep the raised pitch.
+    - Cause: Orbit clamped the chosen pitch to the floor even when the drag did not change pitch.
+    - Fix: Clamp the chosen pitch to the floor only when the drag changes pitch.
+
 ## Security
 
 1. **API keys or tokens in the repo**

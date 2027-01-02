@@ -174,6 +174,7 @@ public struct OrbitCamera: Equatable, Sendable {
         yaw += deltaYaw
         userPitch += deltaPitch
         clamp(to: tank)
+        guard deltaPitch != 0 else { return }
         let minPitch = Self.minimumPitch(distance: distance, tank: tank)
         userPitch = min(max(userPitch, minPitch), Self.maxPitch)
     }

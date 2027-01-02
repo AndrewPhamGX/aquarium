@@ -49,6 +49,7 @@ struct VirtualTankView: View {
         .onChange(of: isZooming) { _, zooming in
             if !zooming {
                 pinchStartDistance = nil
+                lastDrag = dragTranslation
             }
         }
     }
@@ -59,10 +60,10 @@ struct VirtualTankView: View {
                 state = value.translation
             }
             .onChanged { value in
-                guard !isZooming else { return }
                 let dx = value.translation.width - lastDrag.width
                 let dy = value.translation.height - lastDrag.height
                 lastDrag = value.translation
+                guard !isZooming else { return }
                 orbit.orbit(deltaYaw: Double(-dx) * 0.01, deltaPitch: Double(dy) * 0.01, tank: tank)
                 apply(orbit, to: cameraEntity)
             }

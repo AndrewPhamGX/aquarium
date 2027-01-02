@@ -47,8 +47,26 @@ struct OrbitCameraTests {
         #expect(camera.drawnPitch(for: tank) > chosen + 1e-6)
         #expect(camera.drawnPitch(for: tank) + 1e-12 >= OrbitCamera.minimumPitch(distance: camera.distance, tank: tank))
 
-        camera.distance = startDistance
-        camera.clamp(to: tank)
+        camera.zoom(scale: camera.distance / startDistance, tank: tank)
+        #expect(abs(camera.distance - startDistance) <= 1e-9)
+        #expect(abs(camera.drawnPitch(for: tank) - chosen) <= 1e-12)
+        #expect(camera.userPitch == chosen)
+    }
+
+    @Test func sidewaysDragAfterZoomOutKeepsTheChosenPitch() throws {
+        let tank = try Tank.twentyGallonHigh()
+        var camera = OrbitCamera.start(for: tank)
+        let startDistance = camera.distance
+        let nearFloor = OrbitCamera.minimumPitch(distance: camera.distance, tank: tank) + 0.02
+        camera.orbit(deltaYaw: 0, deltaPitch: nearFloor - camera.userPitch, tank: tank)
+        let chosen = camera.userPitch
+
+        camera.zoom(scale: 0.2, tank: tank)
+        #expect(camera.drawnPitch(for: tank) > chosen + 1e-6)
+        camera.orbit(deltaYaw: 0.3, deltaPitch: 0, tank: tank)
+        #expect(camera.userPitch == chosen)
+
+        camera.zoom(scale: camera.distance / startDistance, tank: tank)
         #expect(abs(camera.drawnPitch(for: tank) - chosen) <= 1e-12)
         #expect(camera.userPitch == chosen)
     }
