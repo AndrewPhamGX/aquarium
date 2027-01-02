@@ -89,6 +89,26 @@ Hard-won rules for this repo. Cursor and other coding agents read this automatic
     - Cause: Scene3D does not compile in the Linux suite, so the test asserted a stand-in and the name overclaimed.
     - Fix: Name the test for the code it actually runs. If the check needs built entities, run it where Scene3D compiles. Do not add an unused entity-count API as coverage.
 
+18. **The portrait start view crops the tank**
+    - Symptom: The fit test passed while a tall tank's top corners sat outside the view.
+    - Cause: Start distance used only projected width, and the visibility check ignored y.
+    - Fix: Start distance is the farther of the width fit and the height fit. Each fit keeps that axis at most 84% of the view and keeps every corner inside the view on that axis.
+
+19. **Zooming back in does not restore the pitch**
+    - Symptom: After zooming out near the floor, zooming back in leaves the camera at the raised pitch.
+    - Cause: Clamp wrote the floor pitch over the pitch the user chose.
+    - Fix: Keep the chosen pitch during zoom, and apply the floor clamp to the drawn camera. Orbit also clamps the chosen pitch to the floor.
+
+20. **Dragging up from below the floor does nothing**
+    - Symptom: After dragging the camera below the floor, dragging back up leaves the view still for a long stretch.
+    - Cause: Orbit stored a pitch below the floor clamp, so the drawn camera stayed at the floor until the stored pitch rose back above it.
+    - Fix: Orbit clamps the chosen pitch to the floor minimum. Zoom leaves the chosen pitch alone so zooming back in restores it.
+
+21. **A sideways drag forgets the chosen pitch**
+    - Symptom: After zooming out near the floor, a mostly sideways drag with a little finger wobble makes zooming back in keep the raised pitch.
+    - Cause: Each frame treated any nonzero vertical wobble as a pitch change and clamped the chosen pitch to the floor.
+    - Fix: Decide the drag axis once after the finger has moved 10 pt. If `|dy| < 0.5 * |dx|`, lock that drag to yaw until the finger lifts.
+
 ## Security
 
 1. **API keys or tokens in the repo**
